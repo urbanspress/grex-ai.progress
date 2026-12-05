@@ -227,16 +227,26 @@ function hierarchyFor(hints = {}, dimensions = {}) {
   });
 }
 
+async function resolveWebCrypto() {
+  if (globalThis.crypto?.subtle && typeof globalThis.crypto.getRandomValues === "function") {
+    return globalThis.crypto;
+  }
+  const nodeCrypto = await import("node:crypto");
+  return nodeCrypto.webcrypto;
+}
+
 export async function createTargetBinding({ clone_id, slot, layout }) {
   const canonical = JSON.stringify(layout);
-  const digest = await globalThis.crypto.subtle.digest("SHA-256", new TextEncoder().encode(canonical));
+  const webCrypto = await resolveWebCrypto();
+  const digest = await webCrypto.subtle.digest("SHA-256", new TextEncoder().encode(canonical));
   const layout_sha256 = Array.from(new Uint8Array(digest), (b) => b.toString(16).padStart(2, "0")).join("");
   return { clone_id, slot, layout_sha256, actor: "groxy-ai" };
 }
 
-function secureHex(byteLength) {
+async function secureHex(byteLength) {
   const bytes = new Uint8Array(byteLength);
-  globalThis.crypto.getRandomValues(bytes);
+  const webCrypto = await resolveWebCrypto();
+  webCrypto.getRandomValues(bytes);
   return Array.from(bytes, (b) => b.toString(16).padStart(2, "0")).join("");
 }
 
@@ -264,8 +274,8 @@ export async function compileVisionClone(input = {}, options = {}) {
   validateElementNode(candidate.candidate_layout, { strictProps: true });
   const a11y = auditAccessibility(candidate.candidate_layout);
   if (!a11y.ok) throw new GrexSecurityError(`Vision clone failed accessibility validation: ${a11y.issues.map((issue) => issue.code).join(", ")}`);
-  const clone_id = `vclone_${options.randomHex?.(16) || secureHex(16)}`;
-  const token = `vtok_${options.randomHex?.(24) || secureHex(24)}`;
+  const clone_id = `vclone_${options.randomHex?.(16) || (await secureHex(16))}`;
+  const token = `vtok_${options.randomHex?.(24) || (await secureHex(24))}`;
   const visual_analysis = {
     structural_hierarchy: hierarchyFor(input.layout_hints || {}, { width: screenshot.width, height: screenshot.height }),
     spacing_rhythm: { grid_unit: "8pt", section_padding_token: "--grex-space-xl", container_gap_token: "--grex-space-lg", card_padding_token: "--grex-space-md" },

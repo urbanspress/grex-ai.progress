@@ -3984,6 +3984,19 @@ def gate_3b_live_cross_layer(grab_bin: str):
         st_mem_list, _, mem_list_raw = http_request(f"{groxy_url}/api/grex/memory")
         assert st_mem_list == 200 and json.loads(mem_list_raw)["count"] >= 2
 
+        # Reversible .down.sql check on isolated SQLite copy (007_nextgen_health_memory_sqlite.down.sql)
+        rev_db = tmp_root / "rev-check.db"
+        shutil.copy2(groxy_tmp / "storage" / "groxy-commerce.db", rev_db)
+        down_sql_text = (REPO_ROOT / "migrations" / "007_nextgen_health_memory_sqlite.down.sql").read_text(encoding="utf-8")
+        with sqlite3.connect(rev_db) as rconn:
+            before_tbls = {r[0] for r in rconn.execute("SELECT name FROM sqlite_master WHERE type='table'").fetchall()}
+            assert {"grex_audit_schedules", "grex_audit_runs", "grex_site_memory"}.issubset(before_tbls)
+            rconn.executescript(down_sql_text)
+            after_tbls = {r[0] for r in rconn.execute("SELECT name FROM sqlite_master WHERE type='table'").fetchall()}
+            assert "grex_audit_schedules" not in after_tbls
+            assert "grex_audit_runs" not in after_tbls
+            assert "grex_site_memory" not in after_tbls
+
         for log_fh in log_files:
             log_fh.flush()
             log_bytes = Path(log_fh.name).read_bytes()

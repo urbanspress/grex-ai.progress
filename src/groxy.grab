@@ -336,7 +336,7 @@ end
 make sqlite_jitter_backoff using seed_str
   set j_seed to crypto.random_hex using 16
   set j_chars to text.split using j_seed, ""
-  set spins to 40 plus ((hex_digit_val using (j_chars at 0)) times 25)
+  set spins to 200 plus ((hex_digit_val using (j_chars at 0)) times 120)
   set i to 0
   set acc to seed_str
   while i is less than spins
@@ -344,6 +344,38 @@ make sqlite_jitter_backoff using seed_str
     set i to i plus 1
   end
   give back acc
+end
+
+make data_execute_retry using stmt, params, seed_str
+  set attempt to 0
+  while attempt is less than 20
+    try
+      give back data.execute using stmt, params
+    catch db_err
+      if db_err.message is not "database conflict"
+        raise db_err.message
+      end
+      set ignored_j to sqlite_jitter_backoff using (seed_str joined with ":" joined with (text.from using attempt))
+      set attempt to attempt plus 1
+    end
+  end
+  give back data.execute using stmt, params
+end
+
+make data_query_retry using stmt, params, seed_str
+  set attempt to 0
+  while attempt is less than 20
+    try
+      give back data.query using stmt, params
+    catch db_err
+      if db_err.message is not "database conflict"
+        raise db_err.message
+      end
+      set ignored_j to sqlite_jitter_backoff using (seed_str joined with ":" joined with (text.from using attempt))
+      set attempt to attempt plus 1
+    end
+  end
+  give back data.query using stmt, params
 end
 
 make parse_hex_color using raw_color
@@ -12712,18 +12744,18 @@ make handle_research_apply using req, groxy_cache, research_ledger_read, researc
     try
       set post_state_resp to http.get using (builder_url joined with "/api/studio/state")
     catch post_err
-      call data.execute using research_ledger_finish, record {plan_id: radar_plan_id, status: "dispatch_failed", outcome_json: (json.stringify using record {status: "dispatch_failed", reason: "builder_reread_failed"})}
+      call data_execute_retry using research_ledger_finish, (record {plan_id: radar_plan_id, status: "dispatch_failed", outcome_json: (json.stringify using record {status: "dispatch_failed", reason: "builder_reread_failed"})}), radar_plan_id
       give back server.json using 502, record {ok: no, code: "RESEARCH_DISPATCH_FAILED", status: "dispatch_failed", error: "Builder state re-read failed after approval claim."}
     end
     if not post_state_resp.ok
-      call data.execute using research_ledger_finish, record {plan_id: radar_plan_id, status: "dispatch_failed", outcome_json: (json.stringify using record {status: "dispatch_failed", reason: "builder_reread_http_error"})}
+      call data_execute_retry using research_ledger_finish, (record {plan_id: radar_plan_id, status: "dispatch_failed", outcome_json: (json.stringify using record {status: "dispatch_failed", reason: "builder_reread_http_error"})}), radar_plan_id
       give back server.json using 502, record {ok: no, code: "RESEARCH_DISPATCH_FAILED", status: "dispatch_failed", error: "Builder state re-read failed after approval claim."}
     end
     set post_state to json.parse using post_state_resp.body
     set builder_csrf to map_get_str using post_state, "csrf_token", ""
     set post_slot_tree to author_extract_slot_tree using post_state.draft, staged.builder_slot
     if post_slot_tree is nothing or (crypto.sha256_hex using (canonical_json using post_slot_tree)) is not staged.slot_sha256
-      call data.execute using research_ledger_finish, record {plan_id: radar_plan_id, status: "dispatch_failed", outcome_json: (json.stringify using record {status: "dispatch_failed", reason: "concurrent_slot_drift"})}
+      call data_execute_retry using research_ledger_finish, (record {plan_id: radar_plan_id, status: "dispatch_failed", outcome_json: (json.stringify using record {status: "dispatch_failed", reason: "concurrent_slot_drift"})}), radar_plan_id
       give back server.json using 409, record {ok: no, code: "RESEARCH_SLOT_DRIFT", status: "dispatch_failed", error: "Target slot drifted before dispatch; regenerate radar proposal."}
     end
 
@@ -12732,31 +12764,31 @@ make handle_research_apply using req, groxy_cache, research_ledger_read, researc
     try
       set dispatch_resp to http.post using (builder_url joined with "/api/mcp/layout"), (json.stringify using dispatch_payload), record {headers: {"Content-Type": "application/json", "X-CSRF-Token": builder_csrf}}
     catch disp_err
-      call data.execute using research_ledger_finish, record {plan_id: radar_plan_id, status: "dispatch_failed", outcome_json: (json.stringify using record {status: "dispatch_failed", reason: "builder_dispatch_unreachable"})}
+      call data_execute_retry using research_ledger_finish, (record {plan_id: radar_plan_id, status: "dispatch_failed", outcome_json: (json.stringify using record {status: "dispatch_failed", reason: "builder_dispatch_unreachable"})}), radar_plan_id
       give back server.json using 502, record {ok: no, code: "RESEARCH_DISPATCH_FAILED", status: "dispatch_failed", error: "Builder dispatch failed safely; regenerate radar proposal."}
     end
     if not dispatch_resp.ok
-      call data.execute using research_ledger_finish, record {plan_id: radar_plan_id, status: "dispatch_failed", outcome_json: (json.stringify using record {status: "dispatch_failed", status_code: dispatch_resp.status})}
+      call data_execute_retry using research_ledger_finish, (record {plan_id: radar_plan_id, status: "dispatch_failed", outcome_json: (json.stringify using record {status: "dispatch_failed", status_code: dispatch_resp.status})}), radar_plan_id
       give back server.json using 502, record {ok: no, code: "RESEARCH_DISPATCH_FAILED", status: "dispatch_failed", error: ("Grex Theme Builder returned HTTP " joined with (text.from using dispatch_resp.status))}
     end
     set receipt to json.parse using dispatch_resp.body
     if not (has_map_key using receipt, "command") or not (has_map_key using receipt, "document")
-      call data.execute using research_ledger_finish, record {plan_id: radar_plan_id, status: "dispatch_failed", outcome_json: (json.stringify using record {status: "dispatch_failed", reason: "missing_builder_receipt"})}
+      call data_execute_retry using research_ledger_finish, (record {plan_id: radar_plan_id, status: "dispatch_failed", outcome_json: (json.stringify using record {status: "dispatch_failed", reason: "missing_builder_receipt"})}), radar_plan_id
       give back server.json using 502, record {ok: no, code: "RESEARCH_READBACK_MISMATCH", status: "dispatch_failed", error: "Builder receipt missing command or document readback."}
     end
     set ret_slot_tree to author_extract_slot_tree using (receipt at "document"), staged.builder_slot
     if ret_slot_tree is nothing or (crypto.sha256_hex using (canonical_json using ret_slot_tree)) is not immutable.layout_sha256
-      call data.execute using research_ledger_finish, record {plan_id: radar_plan_id, status: "dispatch_failed", outcome_json: (json.stringify using record {status: "dispatch_failed", reason: "readback_digest_mismatch"})}
+      call data_execute_retry using research_ledger_finish, (record {plan_id: radar_plan_id, status: "dispatch_failed", outcome_json: (json.stringify using record {status: "dispatch_failed", reason: "readback_digest_mismatch"})}), radar_plan_id
       give back server.json using 502, record {ok: no, code: "RESEARCH_READBACK_MISMATCH", status: "dispatch_failed", error: "Builder readback tree digest did not match dispatched radar grid."}
     end
     set applied_out to json.stringify using record {status: "applied", radar_plan_id: radar_plan_id, actor: "groxy-ai", builder_slot: staged.builder_slot, layout_sha256: immutable.layout_sha256, applied_at: now_val.iso}
-    call data.execute using research_ledger_finish, record {plan_id: radar_plan_id, status: "applied", outcome_json: applied_out}
+    call data_execute_retry using research_ledger_finish, (record {plan_id: radar_plan_id, status: "applied", outcome_json: applied_out}), radar_plan_id
     give back server.json using 201, record {ok: yes, schema_version: "1.8.0", approved: yes, radar_plan_id: radar_plan_id, genre_slug: gslug, target_consumer: target_consumer, target_slot: target_slot, builder_slot: staged.builder_slot, payload_sha256: payload_sha, status: "applied", status_enforced: "draft", actor: "groxy-ai", command_stack_action: "applyAiLayout", undo_available: yes, builder_receipt: receipt, schema_org_json_ld: immutable.schema_org_json_ld}
   end
 
   if target_consumer is "groxy_desk"
     set desk_receipt to record {ok: yes, schema_version: "1.8.0", approved: yes, radar_plan_id: radar_plan_id, genre_slug: gslug, target_consumer: "groxy_desk", target_slot: target_slot, payload_sha256: payload_sha, receipt_sha256: (crypto.sha256_hex using (radar_plan_id joined with "|" joined with payload_sha)), status: "applied", status_enforced: "draft", human_confirmation_required: yes, brief: immutable.brief, schema_org_json_ld: immutable.schema_org_json_ld, applied_at: now_val.iso}
-    call data.execute using research_ledger_finish, record {plan_id: radar_plan_id, status: "applied", outcome_json: (json.stringify using desk_receipt)}
+    call data_execute_retry using research_ledger_finish, (record {plan_id: radar_plan_id, status: "applied", outcome_json: (json.stringify using desk_receipt)}), radar_plan_id
     give back server.json using 201, desk_receipt
   end
 
@@ -12772,7 +12804,7 @@ make handle_research_apply using req, groxy_cache, research_ledger_read, researc
     end
   end
   if chosen_ct is nothing
-    call data.execute using research_ledger_finish, record {plan_id: radar_plan_id, status: "dispatch_failed", outcome_json: (json.stringify using record {status: "dispatch_failed", reason: "no_compatible_content_type"})}
+    call data_execute_retry using research_ledger_finish, (record {plan_id: radar_plan_id, status: "dispatch_failed", outcome_json: (json.stringify using record {status: "dispatch_failed", reason: "no_compatible_content_type"})}), radar_plan_id
     give back server.json using 502, record {ok: no, code: "RESEARCH_CMS_INCOMPATIBLE", status: "dispatch_failed", error: "No compatible GrabLab content type (book/post/page) found."}
   end
   set ct_slug_used to map_get_str using chosen_ct, "slug", "post"
@@ -12794,7 +12826,7 @@ make handle_research_apply using req, groxy_cache, research_ledger_read, researc
   set cms_args to record {content_type_slug: ct_slug_used, title: r_title, slug: radar_plan_id, excerpt: ("Human-reviewed Bestseller Radar brief (" joined with gslug joined with ")."), meta_title: r_title, meta_description: ("Draft Bestseller Radar import for " joined with gslug), body: draft_envelope, custom_fields: filtered_cf}
   set cms_res to call_cms_mcp_tool using cms_url, cms_token, "create_entry_draft", cms_args, 1803
   if not cms_res.ok or (map_get_str using cms_res.data, "status_enforced", "") is not "draft"
-    call data.execute using research_ledger_finish, record {plan_id: radar_plan_id, status: "dispatch_failed", outcome_json: (json.stringify using record {status: "dispatch_failed", reason: "cms_create_entry_draft_failed"})}
+    call data_execute_retry using research_ledger_finish, (record {plan_id: radar_plan_id, status: "dispatch_failed", outcome_json: (json.stringify using record {status: "dispatch_failed", reason: "cms_create_entry_draft_failed"})}), radar_plan_id
     give back server.json using 502, record {ok: no, code: "RESEARCH_DRAFT_FAILED", status: "dispatch_failed", error: "CMS create_entry_draft failed or did not enforce draft status."}
   end
   set draft_data to cms_res.data
@@ -12803,7 +12835,7 @@ make handle_research_apply using req, groxy_cache, research_ledger_read, researc
     set draft_id to text.from using ((draft_data at "entry") at "id")
   end
   set applied_cms_out to json.stringify using record {status: "applied", radar_plan_id: radar_plan_id, draft_id: draft_id, content_type_used: ct_slug_used, status_enforced: "draft", applied_at: now_val.iso}
-  call data.execute using research_ledger_finish, record {plan_id: radar_plan_id, status: "applied", outcome_json: applied_cms_out}
+  call data_execute_retry using research_ledger_finish, (record {plan_id: radar_plan_id, status: "applied", outcome_json: applied_cms_out}), radar_plan_id
   give back server.json using 201, record {ok: yes, schema_version: "1.8.0", approved: yes, radar_plan_id: radar_plan_id, genre_slug: gslug, target_consumer: target_consumer, target_slot: target_slot, payload_sha256: payload_sha, status: "applied", status_enforced: "draft", human_confirmation_required: yes, draft_id: draft_id, content_type_used: ct_slug_used, entry: (draft_data at "entry"), schema_org_json_ld: immutable.schema_org_json_ld}
 end
 
@@ -13994,7 +14026,7 @@ route "POST" "/api/grex/build/apply" using req
 
   if bridge_chk.url is ""
     set fail_out to json.stringify using record {error: "GROXY_GRAB_MCP_BRIDGE_URL or mcp_bridge_url is required to execute workspace snapshots and apply."}
-    call data.execute using m3_ledger_finish, record {build_id: build_id, status: "dispatch_failed", snapshot_id: "", progress_pct: 75, stage_label: "MCP Bridge Unavailable", outcome_json: fail_out}
+    call data_execute_retry using m3_ledger_finish, (record {build_id: build_id, status: "dispatch_failed", snapshot_id: "", progress_pct: 75, stage_label: "MCP Bridge Unavailable", outcome_json: fail_out}), build_id
     give back server.json using 503, record {ok: no, code: "MCP_BRIDGE_REQUIRED", error: "Loopback grab mcp bridge is required to execute apply_with_snapshot."}
   end
 
@@ -14002,7 +14034,7 @@ route "POST" "/api/grex/build/apply" using req
   set apply_rpc to m3_call_grab_mcp using bridge_chk.url, "grab_dry_run_verify", apply_args, 303
   if not apply_rpc.ok
     set fail_out to json.stringify using record {error: apply_rpc.error}
-    call data.execute using m3_ledger_finish, record {build_id: build_id, status: "dispatch_failed", snapshot_id: "", progress_pct: 75, stage_label: "Apply Failed Safely", outcome_json: fail_out}
+    call data_execute_retry using m3_ledger_finish, (record {build_id: build_id, status: "dispatch_failed", snapshot_id: "", progress_pct: 75, stage_label: "Apply Failed Safely", outcome_json: fail_out}), build_id
     give back server.json using 422, record {ok: no, code: (map_get_str using apply_rpc, "code", "BUILD_APPLY_FAILED"), error: apply_rpc.error}
   end
 
@@ -14010,7 +14042,7 @@ route "POST" "/api/grex/build/apply" using req
   set snap_obj to apply_data at "snapshot"
   set snap_id to map_get_str using snap_obj, "snapshot_id", ""
   set out_wire to json.stringify using apply_data
-  call data.execute using m3_ledger_finish, record {build_id: build_id, status: "applied", snapshot_id: snap_id, progress_pct: 100, stage_label: "Post-Apply Verification & use cache Invalidation Complete", outcome_json: out_wire}
+  call data_execute_retry using m3_ledger_finish, (record {build_id: build_id, status: "applied", snapshot_id: snap_id, progress_pct: 100, stage_label: "Post-Apply Verification & use cache Invalidation Complete", outcome_json: out_wire}), build_id
 
   give back server.json using 201, record {ok: yes, schema_version: "1.10.0", build_id: build_id, status: "applied", snapshot: snap_obj, dry_run: (apply_data at "dry_run"), stream_url: ("/api/grex/build/stream?build_id=" joined with build_id)}
 end
@@ -14695,8 +14727,8 @@ make m4_ensure_schedule using schedule_id, cadence, now_ms, m4_sched_seed, m4_sc
     set interval_ms to 86400000
     set cadence to "daily"
   end
-  call data.execute using m4_sched_seed, record {schedule_id: schedule_id, cadence: cadence, enabled: 1, interval_ms: interval_ms, next_run_at_ms: 0, created_at_ms: now_ms, updated_at_ms: now_ms}
-  set rows to data.query using m4_sched_read, record {schedule_id: schedule_id}
+  call data_execute_retry using m4_sched_seed, (record {schedule_id: schedule_id, cadence: cadence, enabled: 1, interval_ms: interval_ms, next_run_at_ms: 0, created_at_ms: now_ms, updated_at_ms: now_ms}), schedule_id
+  set rows to data_query_retry using m4_sched_read, (record {schedule_id: schedule_id}), schedule_id
   if (collections.length using rows) is 0
     give back nothing
   end
@@ -14710,9 +14742,9 @@ make m4_upsert_memory_internal using category, memory_key, summary_text, evidenc
   set ev_json to canonical_json using evidence_rec
   set src_sha to crypto.sha256_hex using (canonical_json using record {category: category, memory_key: memory_key, summary_text: summary_text, evidence: evidence_rec})
   set mem_id to "mem_" joined with (crypto.random_hex using 16)
-  set up_res to data.execute using m4_memory_update_by_key, record {category: category, memory_key: memory_key, summary_text: summary_text, evidence_json: ev_json, confidence_bps: confidence_bps, source_sha256: src_sha, is_pinned: is_pinned, updated_at_ms: now_ms}
+  set up_res to data_execute_retry using m4_memory_update_by_key, (record {category: category, memory_key: memory_key, summary_text: summary_text, evidence_json: ev_json, confidence_bps: confidence_bps, source_sha256: src_sha, is_pinned: is_pinned, updated_at_ms: now_ms}), memory_key
   if up_res.rows_affected is 0
-    call data.execute using m4_memory_insert, record {memory_id: mem_id, category: category, memory_key: memory_key, summary_text: summary_text, evidence_json: ev_json, confidence_bps: confidence_bps, source_sha256: src_sha, is_pinned: is_pinned, created_at_ms: now_ms, updated_at_ms: now_ms}
+    call data_execute_retry using m4_memory_insert, (record {memory_id: mem_id, category: category, memory_key: memory_key, summary_text: summary_text, evidence_json: ev_json, confidence_bps: confidence_bps, source_sha256: src_sha, is_pinned: is_pinned, created_at_ms: now_ms, updated_at_ms: now_ms}), memory_key
   end
   give back record {ok: yes, memory_id: mem_id, source_sha256: src_sha}
 end
@@ -14870,10 +14902,10 @@ make handle_m4_run_scheduled using req, default_trigger, groxy_cache, m4_sched_s
 
   set claim_res to nothing
   set attempt to 0
-  while attempt is less than 3
+  while attempt is less than 20
     try
       set claim_res to data.execute using m4_sched_claim_lease, record {schedule_id: schedule_id, worker_id: worker_id, lease_expires_at_ms: lease_exp_ms, next_run_at_ms: next_run_ms, now_ms: now_ms, force: force_int}
-      set attempt to 3
+      set attempt to 20
     catch lock_err
       set ignored_j to sqlite_jitter_backoff using (schedule_id joined with (text.from using attempt))
       set attempt to attempt plus 1
@@ -14881,7 +14913,7 @@ make handle_m4_run_scheduled using req, default_trigger, groxy_cache, m4_sched_s
   end
 
   if claim_res is nothing or claim_res.rows_affected is 0
-    set cur_rows to data.query using m4_sched_read, record {schedule_id: schedule_id}
+    set cur_rows to data_query_retry using m4_sched_read, (record {schedule_id: schedule_id}), schedule_id
     set cur_sched to sched_row
     if (collections.length using cur_rows) is greater than 0
       set cur_sched to cur_rows at 0
@@ -14892,14 +14924,14 @@ make handle_m4_run_scheduled using req, default_trigger, groxy_cache, m4_sched_s
     give back server.json using 409, record {ok: no, code: "AUDIT_LEASE_HELD", error: "Audit lease is currently held or schedule cooldown is active; single-winner lease blocked duplicate run.", schedule: (m4_format_schedule_row using cur_sched)}
   end
 
-  set post_rows to data.query using m4_sched_read, record {schedule_id: schedule_id}
+  set post_rows to data_query_retry using m4_sched_read, (record {schedule_id: schedule_id}), schedule_id
   set claimed_sched to post_rows at 0
   set fence_token to claimed_sched.fence_token
 
   set prev_score to -1
   set run_created_ms to now_ms
   try
-    set prev_rows to data.query using m4_audit_latest, record {}
+    set prev_rows to data_query_retry using m4_audit_latest, {}, schedule_id
     if (collections.length using prev_rows) is greater than 0
       set prev_row to prev_rows at 0
       set prev_score to prev_row.total_score
@@ -14922,17 +14954,17 @@ make handle_m4_run_scheduled using req, default_trigger, groxy_cache, m4_sched_s
   set findings_json to json.stringify using score_res.findings
   set fix_plans_json to json.stringify using score_res.fix_plans
 
-  call data.execute using m4_audit_insert, record {audit_id: audit_id, schedule_id: schedule_id, trigger_kind: trigger_kind, worker_id: worker_id, fence_token: fence_token, total_score: score_res.total_score, grade: score_res.grade, delta_score: delta_score, pillar_semantic_score: score_res.pillar_semantic_score, pillar_a11y_score: score_res.pillar_a11y_score, pillar_db_money_score: score_res.pillar_db_money_score, pillar_security_score: score_res.pillar_security_score, pillar_asset_speed_score: score_res.pillar_asset_speed_score, pillar_seo_brand_score: score_res.pillar_seo_brand_score, pillar_scores_json: pillars_json, findings_json: findings_json, fix_plans_json: fix_plans_json, audit_sha256: score_res.audit_sha256, status: "completed", created_at_ms: run_created_ms}
+  call data_execute_retry using m4_audit_insert, (record {audit_id: audit_id, schedule_id: schedule_id, trigger_kind: trigger_kind, worker_id: worker_id, fence_token: fence_token, total_score: score_res.total_score, grade: score_res.grade, delta_score: delta_score, pillar_semantic_score: score_res.pillar_semantic_score, pillar_a11y_score: score_res.pillar_a11y_score, pillar_db_money_score: score_res.pillar_db_money_score, pillar_security_score: score_res.pillar_security_score, pillar_asset_speed_score: score_res.pillar_asset_speed_score, pillar_seo_brand_score: score_res.pillar_seo_brand_score, pillar_scores_json: pillars_json, findings_json: findings_json, fix_plans_json: fix_plans_json, audit_sha256: score_res.audit_sha256, status: "completed", created_at_ms: run_created_ms}), audit_id
 
   if not hold_lease
-    call data.execute using m4_sched_release_lease, record {schedule_id: schedule_id, fence_token: fence_token, last_run_at_ms: run_created_ms, last_audit_id: audit_id, updated_at_ms: run_created_ms}
+    call data_execute_retry using m4_sched_release_lease, (record {schedule_id: schedule_id, fence_token: fence_token, last_run_at_ms: run_created_ms, last_audit_id: audit_id, updated_at_ms: run_created_ms}), audit_id
   end
 
   set mem_summary to "Audit " joined with audit_id joined with " scored " joined with (text.from using score_res.total_score) joined with "/100 (Grade " joined with score_res.grade joined with ") with " joined with (text.from using (collections.length using score_res.findings)) joined with " finding(s)."
   set ignored_mem to m4_upsert_memory_internal using "audit_decisions", ("audit_run_" joined with schedule_id), mem_summary, record {audit_id: audit_id, schedule_id: schedule_id, total_score_str: (text.from using score_res.total_score), grade: score_res.grade, fence_token_str: (text.from using fence_token)}, 10000, 0, run_created_ms, m4_memory_insert, m4_memory_update_by_key
 
-  set final_sched_rows to data.query using m4_sched_read, record {schedule_id: schedule_id}
-  set inserted_rows to data.query using m4_audit_read_by_id, record {audit_id: audit_id}
+  set final_sched_rows to data_query_retry using m4_sched_read, (record {schedule_id: schedule_id}), schedule_id
+  set inserted_rows to data_query_retry using m4_audit_read_by_id, (record {audit_id: audit_id}), audit_id
   set formatted_run to m4_format_audit_row using (inserted_rows at 0)
   set formatted_sched to m4_format_schedule_row using (final_sched_rows at 0)
 

@@ -22,6 +22,17 @@
   3. Verify **zero wrapper `<div>` elements**, zero `innerHTML` writes, zero unsafe URLs, and 100% WCAG AA pass (`auditAccessibility()`) across all views and generated/audited layouts.
   4. Run the full automated unit, DOM, accessibility, playbook, and live cross-layer MCP integration test suite (`node --test tests/*.test.js` and `python tests/integration_e2e.py`) with **100% passing results**.
 
+### Cross-OS Windows + Ubuntu 24.04 WSL Verification Gate
+Every implementation run on Windows MUST execute and pass both verification gates before marking work complete:
+1. **Native Windows Gate (`CGO_ENABLED=0`):**
+   - `grab check` on all `.grab` and `.grab.html` files plus byte-for-byte canonical `grab format` parity.
+   - `node --test tests/*.test.js`
+   - `python tests/integration_e2e.py`
+2. **Cross-OS Linux / Ubuntu 24.04 WSL Gate (`CGO_ENABLED=0`):**
+   - When `wsl -d Ubuntu-24.04` is available, run Linux verification inside WSL:
+     `wsl -d Ubuntu-24.04 -- bash -lc "cd /mnt/c/Development/grex-ai.progress && node --test tests/*.test.js && python3 tests/integration_e2e.py"`
+   - If `grab` (or `go`) is missing in WSL Ubuntu-24.04, bootstrap Linux `grab` cleanly from `/mnt/c/Development/grab.progress` into WSL before running the Linux gate.
+
 ---
 
 ## 3. Two-Repository Workflow & Release Protection

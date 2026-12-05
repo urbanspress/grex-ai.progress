@@ -1,9 +1,28 @@
 # HANDOFF.md — Grex AI
 
-- **Current Owner:** Google Antigravity (`Gemini 4 Hydrogen (High)` — Stage 3 `v1.8.0` Implementation & All Section 9 Acceptance Gates `PASS` (`release-ready: True`); dual-remote `v1.8.0` release published)
-- **Current Milestone State:** `v1.0.0` through `v1.8.0` are `Approved & Frozen — Complete`.
-- **Current Milestone:** `v1.8.0` — Baked-In Offline Knowledge Vault, Allowlisted Real-Time Web Research, Google Search Console `gsc.readonly` & Bestseller Radar (`Approved & Frozen — Complete`). All Section 9 gates and Section 11 binding conditions (`C1–C8`) passed 100% with `release-ready: True` ([SPEC-180](specifications/GROXY-AI-SPEC-180.md)).
-- **Next Milestone Action:** No pending `v1.8.0` tasks remain; `v1.8.0` is promoted to both `origin` and `stable` with synchronized GitHub Releases, walkthrough PDF, release bundle, and `SHA256SUMS.txt`. For the next milestone (`v1.9.0`+), switch to **`Claude Sonnet (Medium)`** (or **`Hydrogen (Medium)`**) to draft the next specification per `AGENTS.md` Stage 1 routing.
+- **Current Owner:** Google Antigravity (`Gemini 4 Hydrogen (High)` — Milestone 4A Implemented & Cross-OS Windows + Ubuntu 24.04 WSL Verified; awaiting owner "Approve & Push" confirmation)
+- **Current Milestone State:** `v1.0.0` through `v1.8.0` are `Approved & Frozen — Complete`; **Milestone 3B** and **Milestone 4A** are implemented and verified across Windows and Ubuntu 24.04 WSL (`release-ready: True`).
+- **Current Milestone:** `Next-Gen Milestone 4A` (`v1.11.0` Track) — Leased Background Site Audit Scheduler, 6-Pillar `int64` `0–100` Health Scorecard, Preview & Fix Pipeline, and Persistent `grex_site_memory` (`NEXTGEN-ECOSYSTEM-SPEC-001.md`, `ADR-029d`).
+- **Next Milestone Action:** Pause for owner **"Approve & Push"** sign-off before committing/pushing to `origin` (`grex-ai.progress`) or proceeding to Milestone 4B (`grablab-cms.progress` Notifications/Messages inbox & Health Meter UI). Switch to **`Hydrogen (High)`** (or **`Claude Sonnet (High)`**) for Milestone 4B once approved.
+
+## Milestone 4A Implementation & Cross-OS Windows + Ubuntu 24.04 WSL Verification (`PASS`) — 2026-12-05
+- **Status:** **`Implemented & Cross-OS Verified — Pending Owner "Approve & Push"`** ([`NEXTGEN-ECOSYSTEM-SPEC-001.md`](../grab.progress/specifications/NEXTGEN-ECOSYSTEM-SPEC-001.md)).
+- **1. Reversible Schema Migration (`migrations/007_nextgen_health_memory_postgres.grab`, paired `.down.sql`, & SQLite Parity):**
+  - Added `grex_audit_schedules`, `grex_audit_runs`, and `grex_site_memory` using constrained `TEXT` columns (zero `VARCHAR(n)`), `BIGINT` / `INTEGER` (`int64`) exact math, lease-lock indexes, and paired rollback scripts (`007_nextgen_health_memory_postgres.down.sql`, `007_nextgen_health_memory_sqlite.down.sql`, `scripts/migrate_commerce.grab` v7).
+- **2. 6-Pillar `int64` `0–100` Health & Readiness Grading Engine & Preview & Fix (`src/groxy.grab`, `public/groxy/health-memory.js`, `assets/health-memory.js`):**
+  - Deterministic integer math across 6 pillars: Semantic HTML & Zero-`div` Purity (`20`), Accessibility & Contrast (`20`), Database & Money Integrity (`15`), Security & Auth Posture (`15`), Asset & Route Speed (`15`), and SEO/Brand Voice/Content Completeness (`15`).
+  - Routes fixable findings via `POST /api/grex/audits/findings/{finding_id}/preview-fix` (and `/api/grex/health/findings/{finding_id}/preview-fix`) straight through Milestone 3B's `POST /api/grex/stack/plan` + sandbox dry-run + `btok_m3_<hex>` + `SHA-256` snapshot pipeline.
+- **3. Leased Background Audit Scheduler & Persistent `grex_site_memory` APIs (`src/groxy.grab`, `scripts/audit_scheduler_ticker.py`):**
+  - Implemented single-winner lease acquisition (`POST /api/grex/audits/run-scheduled`, `POST /api/grex/audits/run`, `GET/POST /api/grex/audits/schedules`, `GET /api/grex/audits/latest`, `GET /api/grex/audits/history`) with `int64` `fence_token` enforcement and headless `scripts/audit_scheduler_ticker.py`.
+  - Implemented `GET/POST /api/grex/memory`, `POST /api/grex/memory/sync`, `POST /api/grex/memory/{memory_id}/pin`, and `DELETE /api/grex/memory/{memory_id}` with secret/PII redaction (`422`) and `ADR-025c` exact `confidence_bps` integer validation (`422`).
+- **4. Cross-OS Compatibility Hardening & `AGENTS.md` Gate:**
+  - Mirrored the permanent **Cross-OS Windows + Ubuntu 24.04 WSL Verification Gate** into `AGENTS.md`.
+  - Added Node 18 WebCrypto fallback in `public/groxy/section-copilot.js` and `public/groxy/vision-clone.js` and multi-worker SQLite busy-retry helpers (`data_execute_retry` / `data_query_retry`) in `src/groxy.grab`.
+  - Bootstrapped Linux `grab` (`GRAB 1.1.0`) into `/usr/local/bin/grab` inside WSL `Ubuntu-24.04` and verified `.down.sql` reversibility in `tests/integration_e2e.py`.
+- **5. Verification Gates (`100%` Pass):**
+  - **Windows Gate:** `grab check` + byte-for-byte `grab format` parity on `src/groxy.grab`, `scripts/migrate_commerce.grab`, and `migrations/007_nextgen_health_memory_postgres.grab`; `node --test tests/*.test.js` (`109/109`); `python tests/integration_e2e.py` (Gates `1`, `2`, `3A`, `3B` `100%` pass, `release-ready: True`).
+  - **Ubuntu 24.04 WSL Gate:** `node --test tests/*.test.js` (`109/109`) and `python3 tests/integration_e2e.py` (Gates `1`, `2`, `3A`, `3B` `100%` pass, `release-ready: True`).
+  - **PDF Report:** Generated `specifications/VIBE-RUN-SUMMARY-002.pdf` (`--strict-standard`).
 
 ## `v1.8.0` Milestone Implementation & Section 9 Verification Sign-Off (`PASS`) — 2026-11-17
 - **Status:** **`Approved & Frozen — Complete`** — `Groxy AI v1.8.0` verified 100% against frozen **`GRAB v1.1.0`**, **`Grex JS v1.0.0`**, **`GrabLab CMS v1.0.1`**, and **`Grex Theme Builder v1.0.0`**.

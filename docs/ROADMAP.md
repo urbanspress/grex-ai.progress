@@ -177,11 +177,11 @@ Scope:
 
 ## `v1.10.0` — Next-Gen Milestone 3: System-Aware Stack Diagnostician, Blast-Radius Warnings & Safe Live Builder
 
-**Status:** Draft — Specification in Review ([`NEXTGEN-ECOSYSTEM-SPEC-001.md`](../../grab.progress/specifications/NEXTGEN-ECOSYSTEM-SPEC-001.md), `ADR-029c`; Backwards-Compatible `MINOR` preserving `v1.x` paths ahead of `v2.0.0`)
+**Status:** Approved & Implemented (Milestone 3B — [`NEXTGEN-ECOSYSTEM-SPEC-001.md`](../../grab.progress/specifications/NEXTGEN-ECOSYSTEM-SPEC-001.md), `ADR-029c`; Backwards-Compatible `MINOR` preserving `v1.x` paths ahead of `v2.0.0`)
 
 Scope:
 - **Read-Only Multi-Layer Stack Analyzer ("Ask Your Stack", `POST /api/grex/stack/ask`):** Queries the 4-layer stack graph (`.grab` routes/capabilities, PostgreSQL 18 schema/columns, GrabLab content types/redirects/Query Loops, and Grex Builder tokens/components) via `grab_inspect_stack` with zero writes.
-- **Mandatory Plain-English Blast-Radius & Feature-Loss Warning Report:** Every AI build proposal (`POST /api/grex/build/propose`) outputs impacted files, routes, tables, Query Loops, components, `slug_history` redirects, feature-loss warnings, and rollback scope bound into canonical `payload_sha256` and single-use `btok_m3_<hex>` (`403`/`409`).
+- **Mandatory Plain-English Blast-Radius & Feature-Loss Warning Report:** Every AI build proposal (`POST /api/grex/build/propose` & `POST /api/grex/stack/plan`) outputs impacted files, routes, tables, Query Loops, components, `slug_history` redirects, feature-loss warnings, and rollback scope bound into canonical `payload_sha256` and single-use `btok_m3_<hex>` (`403`/`409`).
 - **Sandboxed Dry-Run, `0% -> 100%` Build Stream & Prompt-to-Full-Stack:** Verifies candidate diffs in isolated `os.MkdirTemp` sandboxes (`grab check` + `go test` + DOM `divCount === 0` / zero inline `style=""` / WCAG AA + `.up.sql`/`.down.sql` reversibility), streams `0% -> 100%` SSE progress with `createElementNS` radial rings, and synthesizes coordinated PostgreSQL 18 + `.grab` + `.grab.html` + CSS builds.
 - **Screenshot-to-`tokens.css` Brand Palette Extractor & One-Click `SHA-256` + `.down.sql` Restore:** Offline `golang.org/x/image` palette extraction auto-repaired to WCAG AA/AAA, plus digest-verified pre-mutation snapshot bundles and one-click `POST /api/grex/snapshots/{snapshot_id}/restore`.
 
@@ -189,7 +189,7 @@ Scope:
 
 ## `v1.11.0` — Next-Gen Milestone 4: Scheduled Site Audits, `0–100` Health Meter & Continuous `grex_site_memory`
 
-**Status:** Draft — Specification in Review ([`NEXTGEN-ECOSYSTEM-SPEC-001.md`](../../grab.progress/specifications/NEXTGEN-ECOSYSTEM-SPEC-001.md), `ADR-029d`; Backwards-Compatible `MINOR`)
+**Status:** Milestone 4A Implemented — Verification Pending Owner Sign-Off ([`NEXTGEN-ECOSYSTEM-SPEC-001.md`](../../grab.progress/specifications/NEXTGEN-ECOSYSTEM-SPEC-001.md), `ADR-029d`; Backwards-Compatible `MINOR`)
 
 Scope:
 - **Pure-Go Background Audit Scheduler (`CGO_ENABLED=0`):** PostgreSQL 18 leased job execution with `int64` fencing tokens supporting `daily`, `weekly`, `on_publish_debounced`, and manual audit triggers with zero multi-worker duplicate runs.

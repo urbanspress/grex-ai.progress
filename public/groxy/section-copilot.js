@@ -96,12 +96,21 @@ export function canonicalJson(value) {
   throw new SectionCopilotError("CANONICAL_TYPE", "Unsupported canonical JSON value.", 400);
 }
 
-export async function sha256(value, cryptoImpl = globalThis.crypto) {
-  if (!cryptoImpl?.subtle) {
+export async function sha256(value, cryptoImpl) {
+  let activeCrypto = cryptoImpl === undefined ? globalThis.crypto : cryptoImpl;
+  if (cryptoImpl === undefined && !activeCrypto?.subtle) {
+    try {
+      const nodeCrypto = await import("node:crypto");
+      activeCrypto = nodeCrypto.webcrypto;
+    } catch {
+      activeCrypto = null;
+    }
+  }
+  if (!activeCrypto?.subtle) {
     throw new SectionCopilotError("CRYPTO_UNAVAILABLE", "SHA-256 is unavailable.", 503);
   }
   const bytes = new TextEncoder().encode(typeof value === "string" ? value : canonicalJson(value));
-  const digest = await cryptoImpl.subtle.digest("SHA-256", bytes);
+  const digest = await activeCrypto.subtle.digest("SHA-256", bytes);
   return [...new Uint8Array(digest)].map((b) => b.toString(16).padStart(2, "0")).join("");
 }
 

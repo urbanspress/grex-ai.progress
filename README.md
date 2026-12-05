@@ -1,5 +1,9 @@
 # Grex AI
 
+![Built with GRAB v1.1.0](docs/badges/built-with-grab.svg)
+![Powered by Grex JS v1.0.0](docs/badges/powered-by-grex-js.svg)
+![Release v1.8.0](docs/badges/release-v1.8.0.svg)
+
 **Step 4 of the Post-1.0 GRAB Ecosystem:** Autonomous Design, Content & SEO Intelligence Agent built natively on **GRAB `v1.1.0`**, **Grex JS `v1.0.0`**, **GrabLab CMS `v1.0.1`**, and **Grex Theme Builder `v1.0.0`**.
 
 - **Current Release:** `v1.8.0` (**Approved & Frozen — Complete**)

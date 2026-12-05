@@ -38,7 +38,7 @@ def validate_read_only_inspection_alias():
 
 def collect_release_files():
     validate_read_only_inspection_alias()
-    include_dirs = ["src", "views", "public", "assets", "playbook", "deploy", ".agents"]
+    include_dirs = ["src", "views", "public", "assets", "playbook", "deploy", "migrations", ".agents"]
     include_files = ["grab.platform.json", "grab.data.json", "scripts/migrate_commerce.grab", "README.md", "CHANGELOG.md", "GROXY-EXPERT.md", "LICENSE"]
     files = []
     tracked = set(
@@ -106,10 +106,20 @@ def collect_release_files():
         "scripts/grab_mcp_http_bridge.py",
         "tests/unit_stack_builder.test.js",
     }
+    new_m4a_modules = {
+        "assets/package.json",
+        "assets/health-memory.js",
+        "public/groxy/health-memory.js",
+        "scripts/audit_scheduler_ticker.py",
+        "tests/unit_health_memory.test.js",
+        "migrations/007_nextgen_health_memory_postgres.grab",
+        "migrations/007_nextgen_health_memory_postgres.down.sql",
+        "migrations/007_nextgen_health_memory_sqlite.down.sql",
+    }
 
     for fname in include_files:
         p = REPO_ROOT / fname
-        if p.exists() and p.is_file() and (fname in tracked or fname in new_v140_modules or fname in new_v150_modules or fname in new_v160_modules or fname in new_v170_modules or fname in new_v180_modules or fname in new_m3b_modules):
+        if p.exists() and p.is_file() and (fname in tracked or fname in new_v140_modules or fname in new_v150_modules or fname in new_v160_modules or fname in new_v170_modules or fname in new_v180_modules or fname in new_m3b_modules or fname in new_m4a_modules):
             files.append(p)
 
     for dname in include_dirs:
@@ -121,7 +131,7 @@ def collect_release_files():
             if (
                 item.is_file()
                 and "__pycache__" not in item.parts
-                and (rel in tracked or rel in new_v120_modules or rel in new_v130_modules or rel in new_v140_modules or rel in new_v150_modules or rel in new_v160_modules or rel in new_v170_modules or rel in new_v180_modules or rel in new_m3b_modules)
+                and (rel in tracked or rel in new_v120_modules or rel in new_v130_modules or rel in new_v140_modules or rel in new_v150_modules or rel in new_v160_modules or rel in new_v170_modules or rel in new_v180_modules or rel in new_m3b_modules or rel in new_m4a_modules)
             ):
                 files.append(item)
 

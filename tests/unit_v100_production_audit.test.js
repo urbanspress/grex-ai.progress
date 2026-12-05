@@ -20,6 +20,7 @@ import * as pubAuthorStudio from "../public/groxy/author-studio.js";
 import * as pubResearchRadar from "../public/groxy/research-radar.js";
 import * as pubIcons from "../public/groxy/icons.js";
 import * as pubStackBuilder from "../public/groxy/stack-builder.js";
+import * as pubHealthMemory from "../public/groxy/health-memory.js";
 
 import * as assetPlaybook from "../assets/playbook.js";
 import * as assetAuditor from "../assets/auditor.js";
@@ -37,6 +38,7 @@ import * as assetAuthorStudio from "../assets/author-studio.js";
 import * as assetResearchRadar from "../assets/research-radar.js";
 import * as assetIcons from "../assets/icons.js";
 import * as assetStackBuilder from "../assets/stack-builder.js";
+import * as assetHealthMemory from "../assets/health-memory.js";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const REPO_ROOT = path.resolve(__dirname, "..");
@@ -59,6 +61,7 @@ test("v1.8.0 runtime version metadata is synchronized across src/, views/, publi
     ["public/groxy/research-radar.js", pubResearchRadar],
     ["public/groxy/icons.js", pubIcons],
     ["public/groxy/stack-builder.js", pubStackBuilder],
+    ["public/groxy/health-memory.js", pubHealthMemory],
     ["assets/playbook.js", assetPlaybook],
     ["assets/auditor.js", assetAuditor],
     ["assets/booster.js", assetBooster],
@@ -75,6 +78,7 @@ test("v1.8.0 runtime version metadata is synchronized across src/, views/, publi
     ["assets/research-radar.js", assetResearchRadar],
     ["assets/icons.js", assetIcons],
     ["assets/stack-builder.js", assetStackBuilder],
+    ["assets/health-memory.js", assetHealthMemory],
   ];
 
   for (const [label, mod] of runtimeModules) {

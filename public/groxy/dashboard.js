@@ -44,6 +44,7 @@ import { mountSectionCopilotStudio } from "./section-copilot.js";
 import { mountAuthorStudio } from "./author-studio.js";
 import { mountResearchRadarStudio } from "./research-radar.js";
 import { mountStackBuilderStudio } from "./stack-builder.js";
+import { mountHealthMemoryStudio } from "./health-memory.js";
 
 export const SAMPLE_AUDIT_PRESETS = Object.freeze({
   clean: {
@@ -2301,6 +2302,7 @@ export function mountGroxyDashboard(options = {}) {
   const authorStudio = mountAuthorStudio({ root, document: doc, csrfToken, fetchFn });
   const researchRadarStudio = mountResearchRadarStudio({ root, document: doc, csrfToken, fetchFn });
   const stackBuilderStudio = mountStackBuilderStudio({ root, document: doc, csrfToken, fetchFn });
+  const healthMemoryStudio = mountHealthMemoryStudio({ root, document: doc, csrfToken, fetchFn });
 
   return {
     auditDomSafety() {
@@ -2362,6 +2364,8 @@ export function mountGroxyDashboard(options = {}) {
     getResearchRadarStudio() { return researchRadarStudio; },
     getStackBuilderState() { return stackBuilderStudio.getState(); },
     getStackBuilderStudio() { return stackBuilderStudio; },
+    getHealthMemoryState() { return healthMemoryStudio.getState(); },
+    getHealthMemoryStudio() { return healthMemoryStudio; },
     runAudit: executeAudit,
     triggerPrePublishReview,
     triggerBoost,
@@ -2399,6 +2403,7 @@ export function mountGroxyDashboard(options = {}) {
       authorStudio.dispose();
       researchRadarStudio.dispose();
       stackBuilderStudio.dispose();
+      healthMemoryStudio.dispose();
     },
   };
 }

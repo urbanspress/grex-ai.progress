@@ -15,6 +15,8 @@ const ICON_PATHS = Object.freeze({
   restore: "M9 14L4 9l5-5m-5 5h11a5 5 0 1 1 0 10h-3",
   play: "M6 4l14 8-14 8V4z",
   lock: "M7 11V7a5 5 0 0 1 10 0v4m-9 0h8a2 2 0 0 1 2 2v7a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2v-7a2 2 0 0 1 2-2z",
+  pulse: "M3 12h4l3-7 4 14 3-7h4",
+  memory: "M12 3a7 7 0 0 0-7 7c0 2.7 1.5 5 3.7 6.2L9 19h6l.3-2.8C17.5 15 19 12.7 19 10a7 7 0 0 0-7-7zm-3 18h6",
 });
 
 /**

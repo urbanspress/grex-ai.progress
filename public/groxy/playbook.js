@@ -480,10 +480,10 @@ export async function loadPlaybook(source = DEFAULT_SEO_PLAYBOOK, options = {}) 
       typeof process !== "undefined" &&
       process.versions?.node &&
       !/^(https?:|data:|file:)/i.test(trimmed) &&
-      !trimmed.startsWith("/")
+      !options.fetchImpl
     ) {
-      const fsMod = await import("node:fs/promises");
-      const raw = await fsMod.readFile(trimmed, "utf8");
+      const fsMod = await import("node:fs");
+      const raw = fsMod.readFileSync(trimmed, "utf8");
       return validatePlaybook(JSON.parse(raw));
     }
     if (typeof fetchFn === "function") {

@@ -80,12 +80,18 @@ def find_grab_binary() -> str:
     on_path = shutil.which("grab")
     if on_path:
         return on_path
-    candidates = [
-        REPO_ROOT / "tmp" / "grab.exe",
-        Path(r"C:\Development\grab.progress\dist\grab-windows-amd64.exe"),
-        Path(r"C:\Development\grab.progress\grab.exe"),
-        Path("/usr/local/bin/grab"),
-    ]
+    if os.name == "nt":
+        candidates = [
+            REPO_ROOT / "tmp" / "grab.exe",
+            Path(r"C:\Development\grab.progress\dist\grab-windows-amd64.exe"),
+            Path(r"C:\Development\grab.progress\grab.exe"),
+        ]
+    else:
+        candidates = [
+            REPO_ROOT / "tmp" / "grab-linux",
+            Path("/mnt/c/Development/grab.progress/dist/grab-linux-amd64"),
+            Path("/usr/local/bin/grab"),
+        ]
     for c in candidates:
         if c.exists():
             return str(c)
@@ -249,6 +255,45 @@ def gate_1_static_and_format(grab_bin: str):
     assert fmt_mig.returncode == 0, f"grab format failed on migrate_commerce.grab: {fmt_mig.stderr.decode('utf-8', 'replace')}"
     assert fmt_mig.stdout == mig_grab.read_bytes(), "scripts/migrate_commerce.grab differs from canonical `grab format` output."
 
+    pg_m4_mig = REPO_ROOT / "migrations" / "007_nextgen_health_memory_postgres.grab"
+    run_cmd([grab_bin, "check", "migrations/007_nextgen_health_memory_postgres.grab"])
+    fmt_m4 = subprocess.run(
+        [grab_bin, "format", "migrations/007_nextgen_health_memory_postgres.grab"],
+        cwd=str(REPO_ROOT),
+        stdout=subprocess.PIPE,
+        stderr=subprocess.PIPE,
+    )
+    assert fmt_m4.returncode == 0, f"grab format failed on 007_nextgen_health_memory_postgres.grab: {fmt_m4.stderr.decode('utf-8', 'replace')}"
+    assert fmt_m4.stdout == pg_m4_mig.read_bytes(), "migrations/007_nextgen_health_memory_postgres.grab differs from canonical `grab format` output."
+    pg_m4_text = pg_m4_mig.read_text(encoding="utf-8")
+    assert re.search(r"\bvarchar\s*\(", pg_m4_text, re.IGNORECASE) is None, "007 migration must never use VARCHAR(n)"
+    pg_m4_down = REPO_ROOT / "migrations" / "007_nextgen_health_memory_postgres.down.sql"
+    sq_m4_down = REPO_ROOT / "migrations" / "007_nextgen_health_memory_sqlite.down.sql"
+    assert pg_m4_down.exists() and sq_m4_down.exists(), "Paired .down.sql rollback scripts must exist for migration 007"
+
+    # Verify SQLite migration + .down.sql rollback + clean re-apply in isolated temp dir
+    mig_probe_dir = Path(tempfile.mkdtemp(prefix="groxy_mig007_probe_"))
+    try:
+        (mig_probe_dir / "storage").mkdir(parents=True, exist_ok=True)
+        (mig_probe_dir / "scripts").mkdir(parents=True, exist_ok=True)
+        shutil.copyfile(REPO_ROOT / "grab.data.json", mig_probe_dir / "grab.data.json")
+        shutil.copyfile(REPO_ROOT / "scripts" / "migrate_commerce.grab", mig_probe_dir / "scripts" / "migrate_commerce.grab")
+        run_cmd([grab_bin, "migrate", "--db-config", "grab.data.json", "--allow-db", "commerce:migrate", "scripts/migrate_commerce.grab"], cwd=mig_probe_dir)
+        db_probe = sqlite3.connect(str(mig_probe_dir / "storage" / "groxy-commerce.db"))
+        try:
+            tbls = {r[0] for r in db_probe.execute("SELECT name FROM sqlite_master WHERE type='table'").fetchall()}
+            assert {"grex_audit_schedules", "grex_audit_runs", "grex_site_memory"}.issubset(tbls), f"Missing M4A tables: {tbls}"
+            db_probe.executescript(sq_m4_down.read_text(encoding="utf-8"))
+            tbls_after = {r[0] for r in db_probe.execute("SELECT name FROM sqlite_master WHERE type='table'").fetchall()}
+            assert not ({"grex_audit_schedules", "grex_audit_runs", "grex_site_memory"} & tbls_after), f"M4A rollback failed: {tbls_after}"
+            db_probe.execute("DELETE FROM grab_schema_migrations WHERE version = 7")
+            db_probe.commit()
+        finally:
+            db_probe.close()
+        run_cmd([grab_bin, "migrate", "--db-config", "grab.data.json", "--allow-db", "commerce:migrate", "scripts/migrate_commerce.grab"], cwd=mig_probe_dir)
+    finally:
+        shutil.rmtree(mig_probe_dir, ignore_errors=True)
+
     # Probe views/dashboard.grab.html compilation directly through GRAB template validator
     probe_dir = Path(tempfile.mkdtemp(prefix="groxy_html_probe_"))
     try:
@@ -290,12 +335,13 @@ def gate_1_static_and_format(grab_bin: str):
         REPO_ROOT / "public" / "groxy" / "research-radar.js",
         REPO_ROOT / "public" / "groxy" / "icons.js",
         REPO_ROOT / "public" / "groxy" / "stack-builder.js",
+        REPO_ROOT / "public" / "groxy" / "health-memory.js",
     ]:
         src = js_file.read_text(encoding="utf-8")
         code_only = re.sub(r"/\*[\s\S]*?\*/|//.*", "", src)
         assert ".innerHTML" not in code_only, f"{js_file.name} must never reference .innerHTML"
         assert not re.search(r"\beval\s*\(", code_only), f"{js_file.name} must never call eval()"
-        assert not re.search(r"\.style\.", code_only), f"{js_file.name} must not mutate .style.*" if js_file.name in ("icons.js", "stack-builder.js") else ""
+        assert not re.search(r"\.style\.", code_only), f"{js_file.name} must not mutate .style.*" if js_file.name in ("icons.js", "stack-builder.js", "health-memory.js") else ""
 
     # Hardened --read-only container deployment verification
     compose_path = REPO_ROOT / "deploy" / "docker-compose.yml"
@@ -317,8 +363,11 @@ def gate_1_static_and_format(grab_bin: str):
 
 def gate_2_node_tests():
     print("[Gate 2] Running Node unit & DOM tests (node --test)...")
+    node_ver = subprocess.check_output(["node", "-p", "process.versions.node.split('.')[0]"], cwd=REPO_ROOT, text=True).strip()
+    node_flags = ["--experimental-global-webcrypto"] if int(node_ver) < 19 else []
     run_cmd([
         "node",
+        *node_flags,
         "--test",
         "tests/unit_playbook.test.js",
         "tests/unit_auditor.test.js",
@@ -338,6 +387,7 @@ def gate_2_node_tests():
         "tests/unit_author_studio.test.js",
         "tests/unit_research_radar.test.js",
         "tests/unit_stack_builder.test.js",
+        "tests/unit_health_memory.test.js",
     ])
     print("  [PASS] Gate 2 complete (all unit & DOM tests passed).")
 
@@ -549,8 +599,8 @@ class MockResearchAndGscHandler(http.server.BaseHTTPRequestHandler):
 
 def gate_3b_live_cross_layer(grab_bin: str):
     print("[Gate 3B] Starting live GrabLab CMS v1.0.1 + Grex Theme Builder v1.0.0 + Grex AI v1.8.0...")
-    cms_src = Path(os.environ.get("GRABLAB_CMS_DIR", r"C:\Development\grablab-cms.progress"))
-    builder_src = Path(os.environ.get("GREX_BUILDER_DIR", r"C:\Development\grex-builder.progress"))
+    cms_src = Path(os.environ.get("GRABLAB_CMS_DIR") or (REPO_ROOT.parent / "grablab-cms.progress"))
+    builder_src = Path(os.environ.get("GREX_BUILDER_DIR") or (REPO_ROOT.parent / "grex-builder.progress"))
     if not (cms_src / "src" / "app.grab").exists():
         raise FileNotFoundError(f"GrabLab CMS repo not found at {cms_src}")
     if not (builder_src / "src" / "studio.grab").exists():
@@ -3787,6 +3837,152 @@ def gate_3b_live_cross_layer(grab_bin: str):
         )
         assert st_br == 200 and json.loads(br_raw)["restored"] is True and json.loads(br_raw)["post_check_ok"] is True
         assert not (m3b_site_tmp / "views" / "subscriptions_portal.grab.html").exists()
+
+        # Milestone 4A: Leased Background Audit Scheduler, 6-Pillar int64 0-100 Scorecard, Preview & Fix, and grex_site_memory
+        with concurrent.futures.ThreadPoolExecutor(max_workers=2) as pool:
+            sched_futs = [
+                pool.submit(
+                    http_request,
+                    f"{groxy_url}/api/grex/audits/run-scheduled",
+                    method="POST",
+                    headers={"X-CSRF-Token": groxy_csrf},
+                    json_body={"schedule_id": "m4-daily-race", "cadence": "daily", "worker_id": f"worker-{idx}", "due_only": True},
+                )
+                for idx in range(2)
+            ]
+            sched_results = [f.result() for f in sched_futs]
+        sched_statuses = sorted(r[0] for r in sched_results)
+        assert sched_statuses == [201, 409], f"Expected [201, 409] single-winner lease race, got {sched_results}"
+        win_sched = json.loads([r[2] for r in sched_results if r[0] == 201][0])
+        assert win_sched["lease_acquired"] is True and win_sched["fence_token"] == 1
+        assert win_sched["audit"]["total_score"] >= 90
+
+        # Background ticker idle poll -> 200 ran=False not_due; fresh due schedule -> 201 ran=True
+        from audit_scheduler_ticker import fetch_csrf_opener, tick_once
+        tick_opener, tick_csrf = fetch_csrf_opener(groxy_url)
+        t_idle_st, t_idle_body = tick_once(tick_opener, groxy_url, tick_csrf, "m4-daily-race", "daily", "bg-ticker-1", force=False)
+        assert t_idle_st == 200 and t_idle_body["ran"] is False and t_idle_body["reason"] == "not_due"
+        t_due_st, t_due_body = tick_once(tick_opener, groxy_url, tick_csrf, "m4-ticker-due", "on_publish_debounced", "bg-ticker-1", force=False)
+        assert t_due_st == 201 and t_due_body["ran"] is True and t_due_body["audit"]["trigger_kind"] == "ticker", f"Unexpected ticker due response ({t_due_st}): {t_due_body}"
+
+        # Degraded 6-pillar fixture -> exact int64 deductions + Preview & Fix -> Milestone 3B Apply -> SHA-256 Restore
+        st_deg, _, deg_raw = http_request(
+            f"{groxy_url}/api/grex/audits/run-scheduled",
+            method="POST",
+            headers={"X-CSRF-Token": groxy_csrf},
+            json_body={
+                "schedule_id": "m4-degraded-check",
+                "cadence": "manual",
+                "worker_id": "worker-audit-fix",
+                "force": True,
+                "audit_target": {
+                    "html_sample": "<main><div>Wrapper Div</div></main>",
+                    "sql_sample": "CREATE TABLE bad_tbl (slug VARCHAR(64), amount FLOAT);",
+                    "unlabeled_controls": "1",
+                    "missing_image_dimensions": True,
+                    "broken_links_count": "1",
+                },
+            },
+        )
+        assert st_deg == 201, f"degraded audit failed ({st_deg}): {deg_raw}"
+        deg_json = json.loads(deg_raw)["audit"]
+        assert deg_json["pillar_semantic_score"] == 10
+        assert deg_json["pillar_a11y_score"] == 15
+        assert deg_json["pillar_db_money_score"] == 5
+        assert deg_json["pillar_asset_speed_score"] == 10
+        assert deg_json["pillar_seo_brand_score"] == 5
+        assert deg_json["total_score"] == (
+            deg_json["pillar_semantic_score"]
+            + deg_json["pillar_a11y_score"]
+            + deg_json["pillar_db_money_score"]
+            + deg_json["pillar_security_score"]
+            + deg_json["pillar_asset_speed_score"]
+            + deg_json["pillar_seo_brand_score"]
+        )
+        fixable_f = [f for f in deg_json["findings"] if f.get("fixable")][0]
+        st_pfix, _, pfix_raw = http_request(
+            f"{groxy_url}/api/grex/audits/findings/{fixable_f['finding_id']}/preview-fix",
+            method="POST",
+            headers={"X-CSRF-Token": groxy_csrf},
+            json_body={},
+        )
+        assert st_pfix == 200, f"preview-fix failed ({st_pfix}): {pfix_raw}"
+        pfix_json = json.loads(pfix_raw)
+        assert pfix_json["apply_eligible"] is True and pfix_json["approval_token"].startswith("btok_m3_")
+        assert pfix_json["projected_total_score"] > pfix_json["current_total_score"]
+
+        st_fix_app, _, fix_app_raw = http_request(
+            f"{groxy_url}/api/grex/build/apply",
+            method="POST",
+            headers={"X-CSRF-Token": groxy_csrf},
+            json_body={
+                "build_id": pfix_json["build_id"],
+                "approval_token": pfix_json["approval_token"],
+                "payload_sha256": pfix_json["payload_sha256"],
+                "risk_acknowledged": bool(pfix_json.get("requires_risk_acknowledgement")),
+            },
+        )
+        assert st_fix_app == 201, f"preview-fix apply failed ({st_fix_app}): {fix_app_raw}"
+        fix_snap_id = json.loads(fix_app_raw)["snapshot"]["snapshot_id"]
+        st_fix_rest, _, fix_rest_raw = http_request(
+            f"{groxy_url}/api/grex/snapshots/{fix_snap_id}/restore",
+            method="POST",
+            headers={"X-CSRF-Token": groxy_csrf},
+            json_body={},
+        )
+        assert st_fix_rest == 200 and json.loads(fix_rest_raw)["restored"] is True
+
+        # Latest & History APIs
+        st_lat, _, lat_raw = http_request(f"{groxy_url}/api/grex/audits/latest")
+        assert st_lat == 200 and json.loads(lat_raw)["has_audit"] is True
+        st_hist, _, hist_raw = http_request(f"{groxy_url}/api/grex/audits/history?limit=10")
+        assert st_hist == 200 and json.loads(hist_raw)["count"] >= 3
+
+        # Persistent grex_site_memory APIs (secret rejection 422, float rejection 422, upsert, sync, pin, delete)
+        st_mem_sec, _, _ = http_request(
+            f"{groxy_url}/api/grex/memory",
+            method="POST",
+            headers={"X-CSRF-Token": groxy_csrf},
+            json_body={"category": "brand_voice", "memory_key": "bad_secret", "summary_text": "Use sk-live-secret-token123", "confidence_bps": 9000},
+        )
+        assert st_mem_sec == 422
+        st_mem_flt, _, _ = http_request(
+            f"{groxy_url}/api/grex/memory",
+            method="POST",
+            headers={"X-CSRF-Token": groxy_csrf},
+            json_body={"category": "brand_voice", "memory_key": "bad_float", "summary_text": "Clear tone", "confidence_bps": 95.5},
+        )
+        assert st_mem_flt == 422
+        st_mem_ok, _, mem_ok_raw = http_request(
+            f"{groxy_url}/api/grex/memory",
+            method="POST",
+            headers={"X-CSRF-Token": groxy_csrf},
+            json_body={"category": "brand_voice", "memory_key": "m4_voice", "summary_text": "Direct plain-English guidance.", "confidence_bps": 9750, "is_pinned": True},
+        )
+        assert st_mem_ok == 201, f"memory save failed ({st_mem_ok}): {mem_ok_raw}"
+        mem_id = json.loads(mem_ok_raw)["memory"]["memory_id"]
+        st_mem_sync, _, mem_sync_raw = http_request(
+            f"{groxy_url}/api/grex/memory/sync",
+            method="POST",
+            headers={"X-CSRF-Token": groxy_csrf},
+            json_body={},
+        )
+        assert st_mem_sync == 200 and json.loads(mem_sync_raw)["synced_count"] >= 2
+        st_mem_pin, _, _ = http_request(
+            f"{groxy_url}/api/grex/memory/{mem_id}/pin",
+            method="POST",
+            headers={"X-CSRF-Token": groxy_csrf},
+            json_body={"is_pinned": False},
+        )
+        assert st_mem_pin == 200
+        st_mem_del, _, _ = http_request(
+            f"{groxy_url}/api/grex/memory/{mem_id}",
+            method="DELETE",
+            headers={"X-CSRF-Token": groxy_csrf},
+        )
+        assert st_mem_del == 200
+        st_mem_list, _, mem_list_raw = http_request(f"{groxy_url}/api/grex/memory")
+        assert st_mem_list == 200 and json.loads(mem_list_raw)["count"] >= 2
 
         for log_fh in log_files:
             log_fh.flush()

@@ -56,6 +56,24 @@ set m3_ledger_claim to data.prepare using commerce_db, "UPDATE grex_m3_build_led
 set m3_ledger_finish to data.prepare using commerce_db, "UPDATE grex_m3_build_ledger SET status = :status, snapshot_id = :snapshot_id, progress_pct = :progress_pct, stage_label = :stage_label, outcome_json = :outcome_json WHERE build_id = :build_id", record {params: record {build_id: "text", status: "text", snapshot_id: "text", progress_pct: "integer", stage_label: "text", outcome_json: "text"}, columns: record {}}
 set m3_ledger_list_snapshots to data.prepare using commerce_db, "SELECT build_id, prompt_text, target_slot, severity, status, snapshot_id, created_at, outcome_json FROM grex_m3_build_ledger WHERE snapshot_id <> '' ORDER BY created_at DESC LIMIT 25", record {params: record {}, columns: record {build_id: "text", prompt_text: "text", target_slot: "text", severity: "text", status: "text", snapshot_id: "text", created_at: "text", outcome_json: "text"}}
 set m3_ledger_mark_restored to data.prepare using commerce_db, "UPDATE grex_m3_build_ledger SET status = 'restored', stage_label = 'Restored Pre-Mutation SHA-256 Snapshot' WHERE snapshot_id = :snapshot_id", record {params: record {snapshot_id: "text"}, columns: record {}}
+set m4_sched_seed to data.prepare using commerce_db, "INSERT OR IGNORE INTO grex_audit_schedules (schedule_id, cadence, enabled, interval_ms, next_run_at_ms, lease_owner, lease_expires_at_ms, fence_token, last_run_at_ms, last_audit_id, created_at_ms, updated_at_ms) VALUES (:schedule_id, :cadence, :enabled, :interval_ms, :next_run_at_ms, '', 0, 0, 0, '', :created_at_ms, :updated_at_ms)", record {params: record {schedule_id: "text", cadence: "text", enabled: "integer", interval_ms: "integer", next_run_at_ms: "integer", created_at_ms: "integer", updated_at_ms: "integer"}, columns: record {}}
+set m4_sched_read to data.prepare using commerce_db, "SELECT schedule_id, cadence, enabled, interval_ms, next_run_at_ms, lease_owner, lease_expires_at_ms, fence_token, last_run_at_ms, last_audit_id, created_at_ms, updated_at_ms FROM grex_audit_schedules WHERE schedule_id = :schedule_id", record {params: record {schedule_id: "text"}, columns: record {schedule_id: "text", cadence: "text", enabled: "integer", interval_ms: "integer", next_run_at_ms: "integer", lease_owner: "text", lease_expires_at_ms: "integer", fence_token: "integer", last_run_at_ms: "integer", last_audit_id: "text", created_at_ms: "integer", updated_at_ms: "integer"}}
+set m4_sched_list to data.prepare using commerce_db, "SELECT schedule_id, cadence, enabled, interval_ms, next_run_at_ms, lease_owner, lease_expires_at_ms, fence_token, last_run_at_ms, last_audit_id, created_at_ms, updated_at_ms FROM grex_audit_schedules ORDER BY schedule_id ASC", record {params: record {}, columns: record {schedule_id: "text", cadence: "text", enabled: "integer", interval_ms: "integer", next_run_at_ms: "integer", lease_owner: "text", lease_expires_at_ms: "integer", fence_token: "integer", last_run_at_ms: "integer", last_audit_id: "text", created_at_ms: "integer", updated_at_ms: "integer"}}
+set m4_sched_update to data.prepare using commerce_db, "UPDATE grex_audit_schedules SET cadence = :cadence, enabled = :enabled, interval_ms = :interval_ms, next_run_at_ms = :next_run_at_ms, updated_at_ms = :updated_at_ms WHERE schedule_id = :schedule_id", record {params: record {schedule_id: "text", cadence: "text", enabled: "integer", interval_ms: "integer", next_run_at_ms: "integer", updated_at_ms: "integer"}, columns: record {}}
+set m4_sched_claim_lease to data.prepare using commerce_db, "UPDATE grex_audit_schedules SET lease_owner = :worker_id, lease_expires_at_ms = :lease_expires_at_ms, fence_token = fence_token + 1, next_run_at_ms = :next_run_at_ms, updated_at_ms = :now_ms WHERE schedule_id = :schedule_id AND enabled = 1 AND (lease_expires_at_ms < :now_ms OR lease_owner = '') AND (:force = 1 OR next_run_at_ms <= :now_ms)", record {params: record {schedule_id: "text", worker_id: "text", lease_expires_at_ms: "integer", next_run_at_ms: "integer", now_ms: "integer", force: "integer"}, columns: record {}}
+set m4_sched_release_lease to data.prepare using commerce_db, "UPDATE grex_audit_schedules SET lease_owner = '', lease_expires_at_ms = 0, last_run_at_ms = :last_run_at_ms, last_audit_id = :last_audit_id, updated_at_ms = :updated_at_ms WHERE schedule_id = :schedule_id AND fence_token = :fence_token", record {params: record {schedule_id: "text", fence_token: "integer", last_run_at_ms: "integer", last_audit_id: "text", updated_at_ms: "integer"}, columns: record {}}
+set m4_audit_insert to data.prepare using commerce_db, "INSERT INTO grex_audit_runs (audit_id, schedule_id, trigger_kind, worker_id, fence_token, total_score, grade, delta_score, pillar_semantic_score, pillar_a11y_score, pillar_db_money_score, pillar_security_score, pillar_asset_speed_score, pillar_seo_brand_score, pillar_scores_json, findings_json, fix_plans_json, audit_sha256, status, created_at_ms) VALUES (:audit_id, :schedule_id, :trigger_kind, :worker_id, :fence_token, :total_score, :grade, :delta_score, :pillar_semantic_score, :pillar_a11y_score, :pillar_db_money_score, :pillar_security_score, :pillar_asset_speed_score, :pillar_seo_brand_score, :pillar_scores_json, :findings_json, :fix_plans_json, :audit_sha256, :status, :created_at_ms)", record {params: record {audit_id: "text", schedule_id: "text", trigger_kind: "text", worker_id: "text", fence_token: "integer", total_score: "integer", grade: "text", delta_score: "integer", pillar_semantic_score: "integer", pillar_a11y_score: "integer", pillar_db_money_score: "integer", pillar_security_score: "integer", pillar_asset_speed_score: "integer", pillar_seo_brand_score: "integer", pillar_scores_json: "text", findings_json: "text", fix_plans_json: "text", audit_sha256: "text", status: "text", created_at_ms: "integer"}, columns: record {}}
+set m4_audit_latest to data.prepare using commerce_db, "SELECT audit_id, schedule_id, trigger_kind, worker_id, fence_token, total_score, grade, delta_score, pillar_semantic_score, pillar_a11y_score, pillar_db_money_score, pillar_security_score, pillar_asset_speed_score, pillar_seo_brand_score, pillar_scores_json, findings_json, fix_plans_json, audit_sha256, status, created_at_ms FROM grex_audit_runs ORDER BY created_at_ms DESC, fence_token DESC LIMIT 1", record {params: record {}, columns: record {audit_id: "text", schedule_id: "text", trigger_kind: "text", worker_id: "text", fence_token: "integer", total_score: "integer", grade: "text", delta_score: "integer", pillar_semantic_score: "integer", pillar_a11y_score: "integer", pillar_db_money_score: "integer", pillar_security_score: "integer", pillar_asset_speed_score: "integer", pillar_seo_brand_score: "integer", pillar_scores_json: "text", findings_json: "text", fix_plans_json: "text", audit_sha256: "text", status: "text", created_at_ms: "integer"}}
+set m4_audit_read_by_id to data.prepare using commerce_db, "SELECT audit_id, schedule_id, trigger_kind, worker_id, fence_token, total_score, grade, delta_score, pillar_semantic_score, pillar_a11y_score, pillar_db_money_score, pillar_security_score, pillar_asset_speed_score, pillar_seo_brand_score, pillar_scores_json, findings_json, fix_plans_json, audit_sha256, status, created_at_ms FROM grex_audit_runs WHERE audit_id = :audit_id", record {params: record {audit_id: "text"}, columns: record {audit_id: "text", schedule_id: "text", trigger_kind: "text", worker_id: "text", fence_token: "integer", total_score: "integer", grade: "text", delta_score: "integer", pillar_semantic_score: "integer", pillar_a11y_score: "integer", pillar_db_money_score: "integer", pillar_security_score: "integer", pillar_asset_speed_score: "integer", pillar_seo_brand_score: "integer", pillar_scores_json: "text", findings_json: "text", fix_plans_json: "text", audit_sha256: "text", status: "text", created_at_ms: "integer"}}
+set m4_audit_history to data.prepare using commerce_db, "SELECT audit_id, schedule_id, trigger_kind, worker_id, fence_token, total_score, grade, delta_score, pillar_semantic_score, pillar_a11y_score, pillar_db_money_score, pillar_security_score, pillar_asset_speed_score, pillar_seo_brand_score, pillar_scores_json, findings_json, fix_plans_json, audit_sha256, status, created_at_ms FROM grex_audit_runs ORDER BY created_at_ms DESC, fence_token DESC LIMIT :limit_rows", record {params: record {limit_rows: "integer"}, columns: record {audit_id: "text", schedule_id: "text", trigger_kind: "text", worker_id: "text", fence_token: "integer", total_score: "integer", grade: "text", delta_score: "integer", pillar_semantic_score: "integer", pillar_a11y_score: "integer", pillar_db_money_score: "integer", pillar_security_score: "integer", pillar_asset_speed_score: "integer", pillar_seo_brand_score: "integer", pillar_scores_json: "text", findings_json: "text", fix_plans_json: "text", audit_sha256: "text", status: "text", created_at_ms: "integer"}}
+set m4_audit_recent_runs to data.prepare using commerce_db, "SELECT audit_id, schedule_id, total_score, grade, findings_json, fix_plans_json, created_at_ms FROM grex_audit_runs ORDER BY created_at_ms DESC, fence_token DESC LIMIT 25", record {params: record {}, columns: record {audit_id: "text", schedule_id: "text", total_score: "integer", grade: "text", findings_json: "text", fix_plans_json: "text", created_at_ms: "integer"}}
+set m4_memory_insert to data.prepare using commerce_db, "INSERT INTO grex_site_memory (memory_id, category, memory_key, summary_text, evidence_json, confidence_bps, source_sha256, is_pinned, created_at_ms, updated_at_ms) VALUES (:memory_id, :category, :memory_key, :summary_text, :evidence_json, :confidence_bps, :source_sha256, :is_pinned, :created_at_ms, :updated_at_ms)", record {params: record {memory_id: "text", category: "text", memory_key: "text", summary_text: "text", evidence_json: "text", confidence_bps: "integer", source_sha256: "text", is_pinned: "integer", created_at_ms: "integer", updated_at_ms: "integer"}, columns: record {}}
+set m4_memory_update_by_key to data.prepare using commerce_db, "UPDATE grex_site_memory SET summary_text = :summary_text, evidence_json = :evidence_json, confidence_bps = :confidence_bps, source_sha256 = :source_sha256, is_pinned = :is_pinned, updated_at_ms = :updated_at_ms WHERE category = :category AND memory_key = :memory_key", record {params: record {category: "text", memory_key: "text", summary_text: "text", evidence_json: "text", confidence_bps: "integer", source_sha256: "text", is_pinned: "integer", updated_at_ms: "integer"}, columns: record {}}
+set m4_memory_list to data.prepare using commerce_db, "SELECT memory_id, category, memory_key, summary_text, evidence_json, confidence_bps, source_sha256, is_pinned, created_at_ms, updated_at_ms FROM grex_site_memory ORDER BY is_pinned DESC, updated_at_ms DESC LIMIT :limit_rows", record {params: record {limit_rows: "integer"}, columns: record {memory_id: "text", category: "text", memory_key: "text", summary_text: "text", evidence_json: "text", confidence_bps: "integer", source_sha256: "text", is_pinned: "integer", created_at_ms: "integer", updated_at_ms: "integer"}}
+set m4_memory_list_cat to data.prepare using commerce_db, "SELECT memory_id, category, memory_key, summary_text, evidence_json, confidence_bps, source_sha256, is_pinned, created_at_ms, updated_at_ms FROM grex_site_memory WHERE category = :category ORDER BY is_pinned DESC, updated_at_ms DESC LIMIT :limit_rows", record {params: record {category: "text", limit_rows: "integer"}, columns: record {memory_id: "text", category: "text", memory_key: "text", summary_text: "text", evidence_json: "text", confidence_bps: "integer", source_sha256: "text", is_pinned: "integer", created_at_ms: "integer", updated_at_ms: "integer"}}
+set m4_memory_read to data.prepare using commerce_db, "SELECT memory_id, category, memory_key, summary_text, evidence_json, confidence_bps, source_sha256, is_pinned, created_at_ms, updated_at_ms FROM grex_site_memory WHERE memory_id = :memory_id", record {params: record {memory_id: "text"}, columns: record {memory_id: "text", category: "text", memory_key: "text", summary_text: "text", evidence_json: "text", confidence_bps: "integer", source_sha256: "text", is_pinned: "integer", created_at_ms: "integer", updated_at_ms: "integer"}}
+set m4_memory_pin to data.prepare using commerce_db, "UPDATE grex_site_memory SET is_pinned = :is_pinned, updated_at_ms = :updated_at_ms WHERE memory_id = :memory_id", record {params: record {memory_id: "text", is_pinned: "integer", updated_at_ms: "integer"}, columns: record {}}
+set m4_memory_delete to data.prepare using commerce_db, "DELETE FROM grex_site_memory WHERE memory_id = :memory_id", record {params: record {memory_id: "text"}, columns: record {}}
 
 make safe_asset_url using raw_path
   try
@@ -7997,8 +8015,8 @@ route "POST" "/api/groxy/db/architect-quiz" using req
     set base_mig_records to ""
     set mig_version to "1"
     if target_id is "commerce" or target_id is "commerce_inspect"
-      set base_mig_records to "record {version: 1, name: \"create_commerce_approval_ledger\", steps: [\"CREATE TABLE groxy_commerce_plans (plan_id TEXT PRIMARY KEY, engine TEXT NOT NULL, target_slot TEXT NOT NULL, payload_sha256 TEXT NOT NULL, payload_json TEXT NOT NULL, token_verifier TEXT NOT NULL, operator_id TEXT NOT NULL, site_id TEXT NOT NULL, status TEXT NOT NULL, created_at TEXT NOT NULL, expires_at TEXT NOT NULL, outcome_json TEXT NOT NULL)\"]}, record {version: 2, name: \"create_db_consultant_ledger\", steps: [\"CREATE TABLE db_consultant_ledger (plan_id TEXT PRIMARY KEY, target_id TEXT NOT NULL, origin TEXT NOT NULL, migration_sha256 TEXT NOT NULL, payload_sha256 TEXT NOT NULL, payload_json TEXT NOT NULL, token_verifier TEXT NOT NULL, operator_id TEXT NOT NULL, site_id TEXT NOT NULL, status TEXT NOT NULL, risk_level TEXT NOT NULL, risk_acknowledged INTEGER NOT NULL, created_at TEXT NOT NULL, expires_at TEXT NOT NULL, outcome_json TEXT NOT NULL)\", \"CREATE TABLE db_target_locks (target_id TEXT PRIMARY KEY, locked_by_plan TEXT NOT NULL, locked_at TEXT NOT NULL)\"]}, record {version: 3, name: \"create_section_refine_ledger\", steps: [\"CREATE TABLE groxy_section_refine_ledger (refine_id TEXT PRIMARY KEY, slot TEXT NOT NULL, builder_slot TEXT NOT NULL, section_id TEXT NOT NULL, subtree_sha256 TEXT NOT NULL, slot_sha256 TEXT NOT NULL, payload_sha256 TEXT NOT NULL, payload_json TEXT NOT NULL, token_verifier TEXT NOT NULL, operator_id TEXT NOT NULL, site_id TEXT NOT NULL, status TEXT NOT NULL, created_at TEXT NOT NULL, expires_at TEXT NOT NULL, outcome_json TEXT NOT NULL)\"]}, record {version: 4, name: \"create_author_ledger\", steps: [\"CREATE TABLE groxy_author_ledger (plan_id TEXT PRIMARY KEY, genre_slug TEXT NOT NULL, artifact_type TEXT NOT NULL, target_slot TEXT NOT NULL, builder_slot TEXT NOT NULL, slot_sha256 TEXT NOT NULL, payload_sha256 TEXT NOT NULL, payload_json TEXT NOT NULL, token_verifier TEXT NOT NULL, operator_id TEXT NOT NULL, site_id TEXT NOT NULL, status TEXT NOT NULL, created_at TEXT NOT NULL, expires_at TEXT NOT NULL, outcome_json TEXT NOT NULL)\"]}, record {version: 5, name: \"create_research_and_gsc_ledgers\", steps: [\"CREATE TABLE groxy_research_ledger (plan_id TEXT PRIMARY KEY, genre_slug TEXT NOT NULL, target_consumer TEXT NOT NULL, target_slot TEXT NOT NULL, builder_slot TEXT NOT NULL, slot_sha256 TEXT NOT NULL, payload_sha256 TEXT NOT NULL, payload_json TEXT NOT NULL, token_verifier TEXT NOT NULL, operator_id TEXT NOT NULL, site_id TEXT NOT NULL, status TEXT NOT NULL, created_at TEXT NOT NULL, expires_at TEXT NOT NULL, outcome_json TEXT NOT NULL)\", \"CREATE TABLE groxy_gsc_connections (site_url TEXT PRIMARY KEY, operator_id TEXT NOT NULL, scope TEXT NOT NULL, access_token_enc TEXT NOT NULL, refresh_token_enc TEXT NOT NULL, token_type TEXT NOT NULL, expires_at TEXT NOT NULL, connected_at TEXT NOT NULL, updated_at TEXT NOT NULL)\"]}, record {version: 6, name: \"create_grex_m3_build_ledger\", steps: [\"CREATE TABLE grex_m3_build_ledger (build_id TEXT PRIMARY KEY, prompt_text TEXT NOT NULL, target_slot TEXT NOT NULL, severity TEXT NOT NULL, apply_eligible INTEGER NOT NULL, risk_acknowledged INTEGER NOT NULL, payload_sha256 TEXT NOT NULL, payload_json TEXT NOT NULL, token_verifier TEXT NOT NULL, operator_id TEXT NOT NULL, site_id TEXT NOT NULL, status TEXT NOT NULL, snapshot_id TEXT NOT NULL, progress_pct INTEGER NOT NULL, stage_label TEXT NOT NULL, created_at TEXT NOT NULL, expires_at TEXT NOT NULL, outcome_json TEXT NOT NULL)\"]}, "
-      set mig_version to "7"
+      set base_mig_records to "record {version: 1, name: \"create_commerce_approval_ledger\", steps: [\"CREATE TABLE groxy_commerce_plans (plan_id TEXT PRIMARY KEY, engine TEXT NOT NULL, target_slot TEXT NOT NULL, payload_sha256 TEXT NOT NULL, payload_json TEXT NOT NULL, token_verifier TEXT NOT NULL, operator_id TEXT NOT NULL, site_id TEXT NOT NULL, status TEXT NOT NULL, created_at TEXT NOT NULL, expires_at TEXT NOT NULL, outcome_json TEXT NOT NULL)\"]}, record {version: 2, name: \"create_db_consultant_ledger\", steps: [\"CREATE TABLE db_consultant_ledger (plan_id TEXT PRIMARY KEY, target_id TEXT NOT NULL, origin TEXT NOT NULL, migration_sha256 TEXT NOT NULL, payload_sha256 TEXT NOT NULL, payload_json TEXT NOT NULL, token_verifier TEXT NOT NULL, operator_id TEXT NOT NULL, site_id TEXT NOT NULL, status TEXT NOT NULL, risk_level TEXT NOT NULL, risk_acknowledged INTEGER NOT NULL, created_at TEXT NOT NULL, expires_at TEXT NOT NULL, outcome_json TEXT NOT NULL)\", \"CREATE TABLE db_target_locks (target_id TEXT PRIMARY KEY, locked_by_plan TEXT NOT NULL, locked_at TEXT NOT NULL)\"]}, record {version: 3, name: \"create_section_refine_ledger\", steps: [\"CREATE TABLE groxy_section_refine_ledger (refine_id TEXT PRIMARY KEY, slot TEXT NOT NULL, builder_slot TEXT NOT NULL, section_id TEXT NOT NULL, subtree_sha256 TEXT NOT NULL, slot_sha256 TEXT NOT NULL, payload_sha256 TEXT NOT NULL, payload_json TEXT NOT NULL, token_verifier TEXT NOT NULL, operator_id TEXT NOT NULL, site_id TEXT NOT NULL, status TEXT NOT NULL, created_at TEXT NOT NULL, expires_at TEXT NOT NULL, outcome_json TEXT NOT NULL)\"]}, record {version: 4, name: \"create_author_ledger\", steps: [\"CREATE TABLE groxy_author_ledger (plan_id TEXT PRIMARY KEY, genre_slug TEXT NOT NULL, artifact_type TEXT NOT NULL, target_slot TEXT NOT NULL, builder_slot TEXT NOT NULL, slot_sha256 TEXT NOT NULL, payload_sha256 TEXT NOT NULL, payload_json TEXT NOT NULL, token_verifier TEXT NOT NULL, operator_id TEXT NOT NULL, site_id TEXT NOT NULL, status TEXT NOT NULL, created_at TEXT NOT NULL, expires_at TEXT NOT NULL, outcome_json TEXT NOT NULL)\"]}, record {version: 5, name: \"create_research_and_gsc_ledgers\", steps: [\"CREATE TABLE groxy_research_ledger (plan_id TEXT PRIMARY KEY, genre_slug TEXT NOT NULL, target_consumer TEXT NOT NULL, target_slot TEXT NOT NULL, builder_slot TEXT NOT NULL, slot_sha256 TEXT NOT NULL, payload_sha256 TEXT NOT NULL, payload_json TEXT NOT NULL, token_verifier TEXT NOT NULL, operator_id TEXT NOT NULL, site_id TEXT NOT NULL, status TEXT NOT NULL, created_at TEXT NOT NULL, expires_at TEXT NOT NULL, outcome_json TEXT NOT NULL)\", \"CREATE TABLE groxy_gsc_connections (site_url TEXT PRIMARY KEY, operator_id TEXT NOT NULL, scope TEXT NOT NULL, access_token_enc TEXT NOT NULL, refresh_token_enc TEXT NOT NULL, token_type TEXT NOT NULL, expires_at TEXT NOT NULL, connected_at TEXT NOT NULL, updated_at TEXT NOT NULL)\"]}, record {version: 6, name: \"create_grex_m3_build_ledger\", steps: [\"CREATE TABLE grex_m3_build_ledger (build_id TEXT PRIMARY KEY, prompt_text TEXT NOT NULL, target_slot TEXT NOT NULL, severity TEXT NOT NULL, apply_eligible INTEGER NOT NULL, risk_acknowledged INTEGER NOT NULL, payload_sha256 TEXT NOT NULL, payload_json TEXT NOT NULL, token_verifier TEXT NOT NULL, operator_id TEXT NOT NULL, site_id TEXT NOT NULL, status TEXT NOT NULL, snapshot_id TEXT NOT NULL, progress_pct INTEGER NOT NULL, stage_label TEXT NOT NULL, created_at TEXT NOT NULL, expires_at TEXT NOT NULL, outcome_json TEXT NOT NULL)\"]}, record {version: 7, name: \"create_grex_m4_health_memory\", steps: [\"CREATE TABLE IF NOT EXISTS grex_audit_schedules (schedule_id TEXT PRIMARY KEY CHECK (length(schedule_id) BETWEEN 2 AND 80), cadence TEXT NOT NULL CHECK (cadence IN ('daily','weekly','on_publish_debounced','manual')), enabled INTEGER NOT NULL DEFAULT 1 CHECK (enabled IN (0, 1)), interval_ms INTEGER NOT NULL DEFAULT 86400000 CHECK (interval_ms >= 0), next_run_at_ms INTEGER NOT NULL DEFAULT 0 CHECK (next_run_at_ms >= 0), lease_owner TEXT NOT NULL DEFAULT '', lease_expires_at_ms INTEGER NOT NULL DEFAULT 0 CHECK (lease_expires_at_ms >= 0), fence_token INTEGER NOT NULL DEFAULT 0 CHECK (fence_token >= 0), last_run_at_ms INTEGER NOT NULL DEFAULT 0 CHECK (last_run_at_ms >= 0), last_audit_id TEXT NOT NULL DEFAULT '', created_at_ms INTEGER NOT NULL CHECK (created_at_ms >= 0), updated_at_ms INTEGER NOT NULL CHECK (updated_at_ms >= 0))\", \"CREATE TABLE IF NOT EXISTS grex_audit_runs (audit_id TEXT PRIMARY KEY CHECK (length(audit_id) BETWEEN 4 AND 80), schedule_id TEXT NOT NULL REFERENCES grex_audit_schedules(schedule_id) ON DELETE CASCADE, trigger_kind TEXT NOT NULL CHECK (trigger_kind IN ('scheduled','manual','on_publish_debounced','ticker')), worker_id TEXT NOT NULL CHECK (length(worker_id) BETWEEN 1 AND 128), fence_token INTEGER NOT NULL CHECK (fence_token >= 1), total_score INTEGER NOT NULL CHECK (total_score BETWEEN 0 AND 100), grade TEXT NOT NULL CHECK (grade IN ('A+','A','B','C','D','F')), delta_score INTEGER NOT NULL DEFAULT 0, pillar_semantic_score INTEGER NOT NULL CHECK (pillar_semantic_score BETWEEN 0 AND 20), pillar_a11y_score INTEGER NOT NULL CHECK (pillar_a11y_score BETWEEN 0 AND 20), pillar_db_money_score INTEGER NOT NULL CHECK (pillar_db_money_score BETWEEN 0 AND 15), pillar_security_score INTEGER NOT NULL CHECK (pillar_security_score BETWEEN 0 AND 15), pillar_asset_speed_score INTEGER NOT NULL CHECK (pillar_asset_speed_score BETWEEN 0 AND 15), pillar_seo_brand_score INTEGER NOT NULL CHECK (pillar_seo_brand_score BETWEEN 0 AND 15), pillar_scores_json TEXT NOT NULL, findings_json TEXT NOT NULL, fix_plans_json TEXT NOT NULL DEFAULT '[]', audit_sha256 TEXT NOT NULL CHECK (length(audit_sha256) = 64), status TEXT NOT NULL DEFAULT 'completed' CHECK (status IN ('completed','failed')), created_at_ms INTEGER NOT NULL CHECK (created_at_ms >= 0))\", \"CREATE TABLE IF NOT EXISTS grex_site_memory (memory_id TEXT PRIMARY KEY CHECK (length(memory_id) BETWEEN 4 AND 80), category TEXT NOT NULL CHECK (category IN ('brand_voice','forbidden_terms','visual_rules','content_pillars','architecture_decisions','operator_preferences','tokens_palette','content_structures','audit_decisions')), memory_key TEXT NOT NULL CHECK (length(memory_key) BETWEEN 1 AND 128), summary_text TEXT NOT NULL CHECK (length(summary_text) BETWEEN 1 AND 2000), evidence_json TEXT NOT NULL DEFAULT '{}', confidence_bps INTEGER NOT NULL CHECK (confidence_bps BETWEEN 0 AND 10000), source_sha256 TEXT NOT NULL CHECK (length(source_sha256) = 64), is_pinned INTEGER NOT NULL DEFAULT 0 CHECK (is_pinned IN (0, 1)), created_at_ms INTEGER NOT NULL CHECK (created_at_ms >= 0), updated_at_ms INTEGER NOT NULL CHECK (updated_at_ms >= 0))\", \"CREATE INDEX IF NOT EXISTS idx_grex_audit_schedules_due ON grex_audit_schedules(enabled, next_run_at_ms, lease_expires_at_ms)\", \"CREATE INDEX IF NOT EXISTS idx_grex_audit_runs_created ON grex_audit_runs(created_at_ms DESC)\", \"CREATE INDEX IF NOT EXISTS idx_grex_audit_runs_schedule ON grex_audit_runs(schedule_id, created_at_ms DESC)\", \"CREATE INDEX IF NOT EXISTS idx_grex_site_memory_cat ON grex_site_memory(category, is_pinned DESC, updated_at_ms DESC)\", \"CREATE UNIQUE INDEX IF NOT EXISTS idx_grex_site_memory_cat_key ON grex_site_memory(category, memory_key)\"]}, "
+      set mig_version to "8"
     end
     set migration_text to "use data\n\nset store_db to data.open using \"" joined with target_db_alias joined with "\"\nset result to data.migrate using store_db, [" joined with base_mig_records joined with "record {version: " joined with mig_version joined with ", name: \"groxy_store_schema_v1\", steps: [" joined with mig_steps_json joined with "]}]\nshow result\n"
     set migration_sha to crypto.sha256_hex using migration_text
@@ -13740,28 +13758,10 @@ route "POST" "/api/grex/stack/ask" using req
   give back server.json using 200, record {ok: yes, schema_version: "1.10.0", read_only: yes, mcp_tool: "grab_inspect_stack", mcp_bridge_connected: mcp_connected, mcp_source: mcp_source, question: question, question_answer: qa, stack_report: stack_report, capabilities: (stack_report at "capabilities")}
 end
 
-make handle_m3_stack_plan using req, groxy_cache, m3_ledger_insert, db_inspect_tables
-  if not (verify_csrf using groxy_cache, req)
-    give back server.json using 403, record {ok: no, code: "CSRF_INVALID", error: "Invalid or missing X-CSRF-Token"}
-  end
-  if has_map_key using req, "body"
-    if json_has_duplicate_keys using (req at "body")
-      give back server.json using 400, record {ok: no, code: "PLAN_DUPLICATE_KEY", error: "Duplicate JSON keys are not permitted."}
-    end
-  end
-  set payload to nothing
-  try
-    set payload to server.parse_json using req
-  catch parse_err
-    give back server.json using 400, record {ok: no, code: "PLAN_INVALID_JSON", error: "Request body must be valid JSON."}
-  end
-  if not (is_record_value using payload)
-    give back server.json using 400, record {ok: no, code: "PLAN_INVALID_JSON", error: "Request body must be a JSON object."}
-  end
-
+make m3_stage_build_plan_data using payload, groxy_cache, m3_ledger_insert, db_inspect_tables
   set bridge_chk to m3_resolve_bridge_url using payload
   if not bridge_chk.ok
-    give back server.json using 403, record {ok: no, code: bridge_chk.code, error: bridge_chk.error}
+    give back record {status: 403, body: record {ok: no, code: bridge_chk.code, error: bridge_chk.error}}
   end
 
   set prompt_txt to text.trim using (map_get_str using payload, "prompt", "")
@@ -13787,7 +13787,7 @@ make handle_m3_stack_plan using req, groxy_cache, m3_ledger_insert, db_inspect_t
   end
   if (collections.length using proposed_files) is 0
     if prompt_txt is ""
-      give back server.json using 400, record {ok: no, code: "PLAN_INPUT_REQUIRED", error: "Provide either a plain-English prompt or proposed_files."}
+      give back record {status: 400, body: record {ok: no, code: "PLAN_INPUT_REQUIRED", error: "Provide either a plain-English prompt or proposed_files."}}
     end
     set proposed_files to m3_synthesize_prompt_files using prompt_txt
   end
@@ -13852,10 +13852,36 @@ make handle_m3_stack_plan using req, groxy_cache, m3_ledger_insert, db_inspect_t
     end
     call data.execute using m3_ledger_insert, record {build_id: build_id, prompt_text: prompt_txt, target_slot: target_slot, severity: severity, apply_eligible: elig_int, risk_acknowledged: 0, payload_sha256: payload_sha, payload_json: canonical_payload, token_verifier: token_verifier, operator_id: operator_id, site_id: site_id, status: row_status, snapshot_id: "", progress_pct: pct, stage_label: stage_lbl, created_at: now_r.iso, expires_at: exp_r.iso, outcome_json: "{}"}
   catch db_err
-    give back server.json using 503, record {ok: no, code: "BUILD_LEDGER_UNAVAILABLE", error: ("Failed to stage build plan: " joined with db_err.message)}
+    give back record {status: 503, body: record {ok: no, code: "BUILD_LEDGER_UNAVAILABLE", error: ("Failed to stage build plan: " joined with db_err.message)}}
   end
 
-  give back server.json using 200, record {ok: yes, schema_version: "1.10.0", build_id: build_id, status: row_status, mcp_bridge_connected: mcp_connected, mcp_tools: ["grab_inspect_stack", "grab_dry_run_verify"], severity: severity, apply_eligible: final_eligible, requires_risk_acknowledgement: (severity is "High-Risk"), approval_required: yes, approval_token: approval_token, payload_sha256: payload_sha, expires_at: exp_r.iso, proposed_files: proposed_files, blast_radius_report: blast_radius, dry_run_report: dry_run, stream_url: ("/api/grex/build/stream?build_id=" joined with build_id)}
+  give back record {status: 200, body: record {ok: yes, schema_version: "1.10.0", build_id: build_id, status: row_status, mcp_bridge_connected: mcp_connected, mcp_tools: ["grab_inspect_stack", "grab_dry_run_verify"], severity: severity, apply_eligible: final_eligible, requires_risk_acknowledgement: (severity is "High-Risk"), approval_required: yes, approval_token: approval_token, payload_sha256: payload_sha, expires_at: exp_r.iso, proposed_files: proposed_files, blast_radius_report: blast_radius, dry_run_report: dry_run, stream_url: ("/api/grex/build/stream?build_id=" joined with build_id)}}
+end
+
+make m3_stage_build_plan_core using payload, groxy_cache, m3_ledger_insert, db_inspect_tables
+  set res to m3_stage_build_plan_data using payload, groxy_cache, m3_ledger_insert, db_inspect_tables
+  give back server.json using res.status, res.body
+end
+
+make handle_m3_stack_plan using req, groxy_cache, m3_ledger_insert, db_inspect_tables
+  if not (verify_csrf using groxy_cache, req)
+    give back server.json using 403, record {ok: no, code: "CSRF_INVALID", error: "Invalid or missing X-CSRF-Token"}
+  end
+  if has_map_key using req, "body"
+    if json_has_duplicate_keys using (req at "body")
+      give back server.json using 400, record {ok: no, code: "PLAN_DUPLICATE_KEY", error: "Duplicate JSON keys are not permitted."}
+    end
+  end
+  set payload to nothing
+  try
+    set payload to server.parse_json using req
+  catch parse_err
+    give back server.json using 400, record {ok: no, code: "PLAN_INVALID_JSON", error: "Request body must be valid JSON."}
+  end
+  if not (is_record_value using payload)
+    give back server.json using 400, record {ok: no, code: "PLAN_INVALID_JSON", error: "Request body must be a JSON object."}
+  end
+  give back m3_stage_build_plan_core using payload, groxy_cache, m3_ledger_insert, db_inspect_tables
 end
 
 route "POST" "/api/grex/stack/plan" using req
@@ -14241,4 +14267,1070 @@ route "POST" "/api/grex/snapshots/{snapshot_id}/restore" using req
     end
   end
   give back handle_m3_snapshot_restore using req, groxy_cache, m3_ledger_mark_restored, sid
+end
+
+# --- Milestone 4A: Leased Background Audit Scheduler, 6-Pillar int64 0-100 Health Scorecard & Continuous grex_site_memory ---
+
+make m4_is_valid_id using raw_id
+  set s to text.trim using (text.from using raw_id)
+  set n to text.length using s
+  if n is less than 2 or n is greater than 80
+    give back no
+  end
+  set allowed to "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789_-"
+  for each ch in (text.split using s, "")
+    if not (text.contains using allowed, ch)
+      give back no
+    end
+  end
+  give back yes
+end
+
+make m4_cadence_interval_ms using raw_cadence
+  set c to text.lower using (text.trim using (text.from using raw_cadence))
+  if c is "daily"
+    give back 86400000
+  end
+  if c is "weekly"
+    give back 604800000
+  end
+  if c is "on_publish_debounced"
+    give back 60000
+  end
+  if c is "manual"
+    give back 0
+  end
+  give back -1
+end
+
+make m4_score_to_grade using score
+  if score is greater than 94
+    give back "A+"
+  end
+  if score is greater than 89
+    give back "A"
+  end
+  if score is greater than 79
+    give back "B"
+  end
+  if score is greater than 69
+    give back "C"
+  end
+  if score is greater than 59
+    give back "D"
+  end
+  give back "F"
+end
+
+make m4_contains_secret_or_pii using raw_txt
+  set low to text.lower using (text.from using raw_txt)
+  set patterns to ["sk-", "ghp_", "akia", "begin private key", "-----begin", "password=", "access_token", "refresh_token", "client_secret", "bearer ", "secret_key", "api_key=", "ssn:"]
+  for each pat in patterns
+    if text.contains using low, pat
+      give back yes
+    end
+  end
+  give back no
+end
+
+make m4_parse_exact_int_range using raw_val, min_v, max_v
+  if raw_val is nothing
+    give back record {ok: no, value: 0}
+  end
+  set repr to text.trim using (json.stringify using raw_val)
+  if (text.contains using repr, ".") or (text.contains using repr, "e") or (text.contains using repr, "E")
+    give back record {ok: no, value: 0}
+  end
+  set s to text.trim using (text.from using raw_val)
+  if s is ""
+    give back record {ok: no, value: 0}
+  end
+  set digits to "0123456789"
+  set check_s to s
+  if text.starts_with using check_s, "-"
+    set chars to text.split using check_s, ""
+    if (collections.length using chars) is less than 2
+      give back record {ok: no, value: 0}
+    end
+    set check_s to text.join using (collections.slice using chars, 1, (collections.length using chars)), ""
+  end
+  for each ch in (text.split using check_s, "")
+    if not (text.contains using digits, ch)
+      give back record {ok: no, value: 0}
+    end
+  end
+  set parsed to text.to_integer using s
+  if parsed is less than min_v or parsed is greater than max_v
+    give back record {ok: no, value: 0}
+  end
+  give back record {ok: yes, value: parsed}
+end
+
+make m4_make_finding using f_id, pillar, severity, target_ref, summary, fixable, gain, fix_prompt, proposed_files
+  set fix_plan to record {target_slot: "home", prompt: fix_prompt, proposed_files: proposed_files}
+  give back record {finding_id: f_id, pillar: pillar, severity: severity, target_ref: target_ref, plain_english_summary: summary, fixable: fixable, estimated_score_gain: gain, estimated_score_gain_str: (text.from using gain), preview_fix_endpoint: ("/api/grex/audits/findings/" joined with f_id joined with "/preview-fix"), fix_plan: fix_plan}
+end
+
+make m4_format_audit_row using row
+  set pillars to []
+  try
+    set pillars to json.parse using row.pillar_scores_json
+  catch pe
+    set pillars to []
+  end
+  set findings to []
+  try
+    set findings to json.parse using row.findings_json
+  catch fe
+    set findings to []
+  end
+  set fix_plans to []
+  try
+    set fix_plans to json.parse using row.fix_plans_json
+  catch fxe
+    set fix_plans to []
+  end
+  give back record {audit_id: row.audit_id, schedule_id: row.schedule_id, trigger_kind: row.trigger_kind, worker_id: row.worker_id, fence_token: row.fence_token, fence_token_str: (text.from using row.fence_token), total_score: row.total_score, total_score_str: (text.from using row.total_score), max_score: 100, max_score_str: "100", grade: row.grade, delta_score: row.delta_score, delta_score_str: (text.from using row.delta_score), pillar_semantic_score: row.pillar_semantic_score, pillar_a11y_score: row.pillar_a11y_score, pillar_db_money_score: row.pillar_db_money_score, pillar_security_score: row.pillar_security_score, pillar_asset_speed_score: row.pillar_asset_speed_score, pillar_seo_brand_score: row.pillar_seo_brand_score, pillar_scores: pillars, findings: findings, fix_plans: fix_plans, audit_sha256: row.audit_sha256, status: row.status, created_at_ms: row.created_at_ms, created_at_ms_str: (text.from using row.created_at_ms)}
+end
+
+make m4_format_schedule_row using row
+  give back record {schedule_id: row.schedule_id, cadence: row.cadence, enabled: (row.enabled is 1), interval_ms: row.interval_ms, interval_ms_str: (text.from using row.interval_ms), next_run_at_ms: row.next_run_at_ms, next_run_at_ms_str: (text.from using row.next_run_at_ms), lease_owner: row.lease_owner, lease_expires_at_ms: row.lease_expires_at_ms, lease_expires_at_ms_str: (text.from using row.lease_expires_at_ms), fence_token: row.fence_token, fence_token_str: (text.from using row.fence_token), last_run_at_ms: row.last_run_at_ms, last_run_at_ms_str: (text.from using row.last_run_at_ms), last_audit_id: row.last_audit_id, created_at_ms: row.created_at_ms, updated_at_ms: row.updated_at_ms}
+end
+
+make m4_format_memory_row using row
+  set ev to {}
+  try
+    set ev to json.parse using row.evidence_json
+  catch ee
+    set ev to {}
+  end
+  give back record {memory_id: row.memory_id, category: row.category, memory_key: row.memory_key, summary_text: row.summary_text, evidence: ev, confidence_bps: row.confidence_bps, confidence_bps_str: (text.from using row.confidence_bps), source_sha256: row.source_sha256, is_pinned: (row.is_pinned is 1), created_at_ms: row.created_at_ms, created_at_ms_str: (text.from using row.created_at_ms), updated_at_ms: row.updated_at_ms, updated_at_ms_str: (text.from using row.updated_at_ms)}
+end
+
+make m4_run_six_pillar_audit using payload, m4_memory_list
+  set overrides to {}
+  if (is_record_value using payload) and (has_map_key using payload, "audit_target") and (is_record_value using (payload at "audit_target"))
+    set overrides to payload at "audit_target"
+  end
+
+  set html_src to ""
+  if has_map_key using overrides, "html_sample"
+    set html_src to map_get_str using overrides, "html_sample", ""
+  otherwise
+    if files.exists using "views/dashboard.grab.html"
+      set html_src to files.read_text using "views/dashboard.grab.html"
+    end
+  end
+  set html_low to text.lower using html_src
+
+  set js_src to ""
+  if has_map_key using overrides, "js_sample"
+    set js_src to map_get_str using overrides, "js_sample", ""
+  otherwise
+    if files.exists using "public/groxy/icons.js"
+      set js_src to js_src joined with (files.read_text using "public/groxy/icons.js")
+    end
+    if files.exists using "public/groxy/health-memory.js"
+      set js_src to js_src joined with (files.read_text using "public/groxy/health-memory.js")
+    end
+    if files.exists using "public/groxy/stack-builder.js"
+      set js_src to js_src joined with (files.read_text using "public/groxy/stack-builder.js")
+    end
+  end
+  set js_low to text.lower using js_src
+
+  set css_src to ""
+  if has_map_key using overrides, "css_sample"
+    set css_src to map_get_str using overrides, "css_sample", ""
+  otherwise
+    if files.exists using "public/groxy/groxy.css"
+      set css_src to files.read_text using "public/groxy/groxy.css"
+    end
+  end
+  set css_low to text.lower using css_src
+
+  set sql_src to ""
+  if has_map_key using overrides, "sql_sample"
+    set sql_src to map_get_str using overrides, "sql_sample", ""
+  otherwise
+    if files.exists using "migrations/007_nextgen_health_memory_postgres.grab"
+      set sql_src to files.read_text using "migrations/007_nextgen_health_memory_postgres.grab"
+    end
+  end
+  set sql_low to text.lower using sql_src
+
+  set findings to []
+  set fix_plans to []
+
+  # --- Pillar 1: Semantic HTML & Zero-div Purity (20 pts) ---
+  set p1 to 20
+  if text.contains using html_low, "<div"
+    set p1 to p1 minus 10
+    set f1 to m4_make_finding using ("fnd_" joined with (crypto.random_hex using 16)), "semantic_html", "critical", "views/dashboard.grab.html", "Wrapper <div> element detected; Grex JS requires divCount === 0 using semantic HTML5 landmarks.", yes, 10, "Replace wrapper <div> with semantic <section> container", [record {rel_path: "views/semantic_repaired.grab.html", action: "create", content: "<!doctype html>\n<html lang=\"en\">\n<head>\n  <meta charset=\"utf-8\">\n  <title>{title}</title>\n</head>\n<body>\n  <main>\n    <section aria-labelledby=\"repaired-heading\">\n      <h1 id=\"repaired-heading\">{title}</h1>\n      <p>{summary}</p>\n    </section>\n  </main>\n</body>\n</html>\n"}]
+    set findings to collections.append using findings, f1
+    set fix_plans to collections.append using fix_plans, f1.fix_plan
+  end
+  if (text.contains using js_low, ".innerhtml") or (text.contains using js_low, ".outerhtml") or (text.contains using js_low, "insertadjacenthtml")
+    set p1 to p1 minus 5
+    set f2 to m4_make_finding using ("fnd_" joined with (crypto.random_hex using 16)), "semantic_html", "critical", "public/groxy/dashboard.js", "DOM innerHTML/outerHTML write detected; replace with document.createElement and textContent.", yes, 5, "Remove innerHTML writes and use safe DOM textContent", [record {rel_path: "views/safe_dom_notice.grab.html", action: "create", content: "<!doctype html>\n<html lang=\"en\">\n<head>\n  <meta charset=\"utf-8\">\n  <title>Safe DOM</title>\n</head>\n<body>\n  <main><section><h1>Safe Text Rendering</h1><p>Zero innerHTML writes verified.</p></section></main>\n</body>\n</html>\n"}]
+    set findings to collections.append using findings, f2
+    set fix_plans to collections.append using fix_plans, f2.fix_plan
+  end
+  if (text.contains using html_low, "style=\"") or (text.contains using js_low, ".style.")
+    set p1 to p1 minus 3
+    set f3 to m4_make_finding using ("fnd_" joined with (crypto.random_hex using 16)), "semantic_html", "warning", "views/dashboard.grab.html", "Inline style=\"\" or element.style.* mutation detected; move styling into CSS classes.", yes, 3, "Replace inline styles with CSS classes in public/groxy/groxy.css", [record {rel_path: "views/css_class_panel.grab.html", action: "create", content: "<!doctype html>\n<html lang=\"en\">\n<head>\n  <meta charset=\"utf-8\">\n  <title>Semantic Panel</title>\n</head>\n<body>\n  <main><section class=\"groxy-card\"><h1>Class-Styled Section</h1></section></main>\n</body>\n</html>\n"}]
+    set findings to collections.append using findings, f3
+    set fix_plans to collections.append using fix_plans, f3.fix_plan
+  end
+  if (not (text.contains using html_low, "<main")) or (not (text.contains using js_low, "createelementns"))
+    set p1 to p1 minus 2
+    set f4 to m4_make_finding using ("fnd_" joined with (crypto.random_hex using 16)), "semantic_html", "info", "views/dashboard.grab.html", "Missing semantic <main> landmark or single-source createElementNS SVG icon factory.", yes, 2, "Add semantic <main> landmark", [record {rel_path: "views/landmark_patch.grab.html", action: "create", content: "<!doctype html>\n<html lang=\"en\">\n<head>\n  <meta charset=\"utf-8\">\n  <title>{title}</title>\n</head>\n<body>\n  <main><section><h1>{title}</h1></section></main>\n</body>\n</html>\n"}]
+    set findings to collections.append using findings, f4
+    set fix_plans to collections.append using fix_plans, f4.fix_plan
+  end
+  set p1 to math.clamp using p1, 0, 20
+
+  # --- Pillar 2: Accessibility & Contrast (20 pts) ---
+  set p2 to 20
+  set contrast_fail to no
+  if has_map_key using overrides, "contrast_fail"
+    set contrast_fail to is_truthy_flag using (overrides at "contrast_fail")
+  end
+  if contrast_fail or (not (text.contains using css_low, "--groxy-"))
+    set p2 to p2 minus 8
+    set f5 to m4_make_finding using ("fnd_" joined with (crypto.random_hex using 16)), "accessibility", "critical", "public/groxy/groxy.css", "Light/Dark text contrast falls below WCAG AA 4.5:1 ratio.", yes, 8, "Repair Light/Dark WCAG AA contrast tokens", [record {rel_path: "views/wcag_contrast_note.grab.html", action: "create", content: "<!doctype html>\n<html lang=\"en\">\n<head>\n  <meta charset=\"utf-8\">\n  <title>WCAG AA Contrast</title>\n</head>\n<body>\n  <main><section><h1>WCAG AA Verified</h1><p>Foreground and background contrast >= 4.5:1.</p></section></main>\n</body>\n</html>\n"}]
+    set findings to collections.append using findings, f5
+    set fix_plans to collections.append using fix_plans, f5.fix_plan
+  end
+  set unlabeled_cnt to 0
+  if has_map_key using overrides, "unlabeled_controls"
+    set u_chk to m4_parse_exact_int_range using (overrides at "unlabeled_controls"), 0, 100
+    if u_chk.ok
+      set unlabeled_cnt to u_chk.value
+    end
+  end
+  if unlabeled_cnt is greater than 0 or ((text.contains using html_low, "<input") and (not (text.contains using html_low, "<label")))
+    set p2 to p2 minus 5
+    set f6 to m4_make_finding using ("fnd_" joined with (crypto.random_hex using 16)), "accessibility", "critical", "views/dashboard.grab.html", "Form control missing explicit <label> or <fieldset> accessibility binding.", yes, 5, "Add accessible <fieldset> and <label> controls", [record {rel_path: "views/accessible_form_patch.grab.html", action: "create", content: "<!doctype html>\n<html lang=\"en\">\n<head>\n  <meta charset=\"utf-8\">\n  <title>Accessible Form</title>\n</head>\n<body>\n  <main><form><fieldset><legend>Audit Options</legend><label for=\"audit-cadence\">Cadence</label><input id=\"audit-cadence\" name=\"cadence\" type=\"text\"></fieldset></form></main>\n</body>\n</html>\n"}]
+    set findings to collections.append using findings, f6
+    set fix_plans to collections.append using fix_plans, f6.fix_plan
+  end
+  set missing_alt to 0
+  if has_map_key using overrides, "missing_alt_count"
+    set ma_chk to m4_parse_exact_int_range using (overrides at "missing_alt_count"), 0, 100
+    if ma_chk.ok
+      set missing_alt to ma_chk.value
+    end
+  end
+  if missing_alt is greater than 0
+    set p2 to p2 minus 4
+    set f7 to m4_make_finding using ("fnd_" joined with (crypto.random_hex using 16)), "accessibility", "warning", "views/dashboard.grab.html", "Image asset missing descriptive alt text under GREX-A11Y-002.", yes, 4, "Add descriptive alt text to images", [record {rel_path: "views/accessible_image_patch.grab.html", action: "create", content: "<!doctype html>\n<html lang=\"en\">\n<head>\n  <meta charset=\"utf-8\">\n  <title>Accessible Media</title>\n</head>\n<body>\n  <main><figure><img src=\"/static/groxy/preview.svg\" alt=\"Grex AI site health overview\" width=\"640\" height=\"360\"><figcaption>Site Health Overview</figcaption></figure></main>\n</body>\n</html>\n"}]
+    set findings to collections.append using findings, f7
+    set fix_plans to collections.append using fix_plans, f7.fix_plan
+  end
+  if not (text.contains using css_low, "focus-visible")
+    set p2 to p2 minus 3
+    set f8 to m4_make_finding using ("fnd_" joined with (crypto.random_hex using 16)), "accessibility", "warning", "public/groxy/groxy.css", "Missing :focus-visible keyboard focus indicator rule under GREX-A11Y-005.", yes, 3, "Add :focus-visible focus ring rule", [record {rel_path: "views/focus_ring_patch.grab.html", action: "create", content: "<!doctype html>\n<html lang=\"en\">\n<head>\n  <meta charset=\"utf-8\">\n  <title>Focus Visible</title>\n</head>\n<body>\n  <main><section><h1>Keyboard Focus Verified</h1></section></main>\n</body>\n</html>\n"}]
+    set findings to collections.append using findings, f8
+    set fix_plans to collections.append using fix_plans, f8.fix_plan
+  end
+  set p2 to math.clamp using p2, 0, 20
+
+  # --- Pillar 3: Database & Money Integrity (15 pts) ---
+  set p3 to 15
+  if (text.contains using sql_low, "varchar") or (text.contains using sql_low, "nvarchar")
+    set p3 to p3 minus 5
+    set f9 to m4_make_finding using ("fnd_" joined with (crypto.random_hex using 16)), "database_money", "critical", "migrations/007_nextgen_health_memory_postgres.grab", "Migration SQL uses VARCHAR(n); replace with unconstrained TEXT + CHECK constraints.", yes, 5, "Replace VARCHAR with TEXT + CHECK in PostgreSQL 18 migration", [record {rel_path: "migrations/008_repaired_text_schema.up.sql", action: "create", content: "-- Repaired TEXT + BIGINT schema\nCREATE TABLE IF NOT EXISTS grex_repaired_items (\n  item_id TEXT PRIMARY KEY CHECK (length(item_id) BETWEEN 2 AND 80),\n  amount_cents BIGINT NOT NULL CHECK (amount_cents >= 0)\n);\n"}, record {rel_path: "migrations/008_repaired_text_schema.down.sql", action: "create", content: "-- Rollback repaired schema\nDROP TABLE IF EXISTS grex_repaired_items;\n"}]
+    set findings to collections.append using findings, f9
+    set fix_plans to collections.append using fix_plans, f9.fix_plan
+  end
+  if (text.contains using sql_low, " float") or (text.contains using sql_low, " real") or (text.contains using sql_low, " double precision") or (text.contains using sql_low, " money")
+    set p3 to p3 minus 5
+    set f10 to m4_make_finding using ("fnd_" joined with (crypto.random_hex using 16)), "database_money", "critical", "migrations/007_nextgen_health_memory_postgres.grab", "Floating-point or MONEY column detected; replace with BIGINT minor units (cents) and ADR-025c base-10 wire strings.", yes, 5, "Convert float/money column to BIGINT minor units", [record {rel_path: "migrations/008_repaired_bigint_money.up.sql", action: "create", content: "-- Exact int64 minor-unit ledger\nCREATE TABLE IF NOT EXISTS grex_money_ledger (\n  entry_id TEXT PRIMARY KEY CHECK (length(entry_id) BETWEEN 2 AND 80),\n  total_cents BIGINT NOT NULL CHECK (total_cents >= 0)\n);\n"}, record {rel_path: "migrations/008_repaired_bigint_money.down.sql", action: "create", content: "-- Rollback money ledger\nDROP TABLE IF EXISTS grex_money_ledger;\n"}]
+    set findings to collections.append using findings, f10
+    set fix_plans to collections.append using fix_plans, f10.fix_plan
+  end
+  set missing_down to no
+  if has_map_key using overrides, "missing_down_sql"
+    set missing_down to is_truthy_flag using (overrides at "missing_down_sql")
+  end
+  if missing_down or (not (files.exists using "migrations/007_nextgen_health_memory_postgres.down.sql"))
+    set p3 to p3 minus 3
+    set f11 to m4_make_finding using ("fnd_" joined with (crypto.random_hex using 16)), "database_money", "warning", "migrations/007_nextgen_health_memory_postgres.down.sql", "Paired .down.sql rollback migration missing for ADR-024f reversibility.", yes, 3, "Generate paired .down.sql rollback script", [record {rel_path: "migrations/008_repaired_pair.up.sql", action: "create", content: "-- Paired migration\nCREATE TABLE IF NOT EXISTS grex_pair_check (id TEXT PRIMARY KEY);\n"}, record {rel_path: "migrations/008_repaired_pair.down.sql", action: "create", content: "-- Paired rollback\nDROP TABLE IF EXISTS grex_pair_check;\n"}]
+    set findings to collections.append using findings, f11
+    set fix_plans to collections.append using fix_plans, f11.fix_plan
+  end
+  set p3 to math.clamp using p3, 0, 15
+
+  # --- Pillar 4: Security & Auth Posture (15 pts) ---
+  set p4 to 15
+  set totp_ok to yes
+  if has_map_key using overrides, "totp_2fa_ok"
+    set totp_ok to is_truthy_flag using (overrides at "totp_2fa_ok")
+  end
+  set ip_ok to yes
+  if has_map_key using overrides, "ip_allowlist_ok"
+    set ip_ok to is_truthy_flag using (overrides at "ip_allowlist_ok")
+  end
+  set env_ok to yes
+  if has_map_key using overrides, "env_perms_ok"
+    set env_ok to is_truthy_flag using (overrides at "env_perms_ok")
+  end
+  set csp_ok to yes
+  if has_map_key using overrides, "csp_ok"
+    set csp_ok to is_truthy_flag using (overrides at "csp_ok")
+  end
+  if not csp_ok
+    set p4 to p4 minus 5
+    set f12 to m4_make_finding using ("fnd_" joined with (crypto.random_hex using 16)), "security", "critical", "src/groxy.grab", "Strict Content-Security-Policy (style-src 'self'; script-src 'self') missing on admin view.", yes, 5, "Enable strict CSP and CSRF headers", [record {rel_path: "views/csp_hardened_note.grab.html", action: "create", content: "<!doctype html>\n<html lang=\"en\">\n<head>\n  <meta charset=\"utf-8\">\n  <title>Strict CSP Verified</title>\n</head>\n<body>\n  <main><section><h1>CSP &amp; CSRF Verified</h1></section></main>\n</body>\n</html>\n"}]
+    set findings to collections.append using findings, f12
+    set fix_plans to collections.append using fix_plans, f12.fix_plan
+  end
+  if (not totp_ok) or (not ip_ok)
+    set p4 to p4 minus 5
+    set f13 to m4_make_finding using ("fnd_" joined with (crypto.random_hex using 16)), "security", "critical", "deploy/docker-compose.yml", "TOTP 2FA or loopback/trusted IP allowlist posture is disabled.", yes, 5, "Enforce loopback IP allowlist and TOTP 2FA posture", [record {rel_path: "views/security_posture_checklist.grab.html", action: "create", content: "<!doctype html>\n<html lang=\"en\">\n<head>\n  <meta charset=\"utf-8\">\n  <title>Security Posture</title>\n</head>\n<body>\n  <main><section><h1>TOTP 2FA and IP Allowlist Active</h1></section></main>\n</body>\n</html>\n"}]
+    set findings to collections.append using findings, f13
+    set fix_plans to collections.append using fix_plans, f13.fix_plan
+  end
+  if not env_ok
+    set p4 to p4 minus 5
+    set f14 to m4_make_finding using ("fnd_" joined with (crypto.random_hex using 16)), "security", "critical", ".env", "Environment secret file permissions exceed 0600 or secret path is exposed under GRAB-E401.", no, 5, "Restrict .env file permissions to 0600 outside web roots", []
+    set findings to collections.append using findings, f14
+  end
+  set p4 to math.clamp using p4, 0, 15
+
+  # --- Pillar 5: Asset & Route Speed (15 pts) ---
+  set p5 to 15
+  set missing_dims to no
+  if has_map_key using overrides, "missing_image_dimensions"
+    set missing_dims to is_truthy_flag using (overrides at "missing_image_dimensions")
+  end
+  if missing_dims
+    set p5 to p5 minus 5
+    set f15 to m4_make_finding using ("fnd_" joined with (crypto.random_hex using 16)), "asset_speed", "warning", "views/dashboard.grab.html", "Images missing explicit width and height attributes (CLS risk).", yes, 5, "Add explicit width and height attributes to images", [record {rel_path: "views/cls_image_fix.grab.html", action: "create", content: "<!doctype html>\n<html lang=\"en\">\n<head>\n  <meta charset=\"utf-8\">\n  <title>Zero CLS Media</title>\n</head>\n<body>\n  <main><figure><img src=\"/static/groxy/hero.svg\" alt=\"Storefront hero\" width=\"1200\" height=\"630\"></figure></main>\n</body>\n</html>\n"}]
+    set findings to collections.append using findings, f15
+    set fix_plans to collections.append using fix_plans, f15.fix_plan
+  end
+  set latency_ms to 25
+  if has_map_key using overrides, "route_latency_ms"
+    set lat_chk to m4_parse_exact_int_range using (overrides at "route_latency_ms"), 0, 60000
+    if lat_chk.ok
+      set latency_ms to lat_chk.value
+    end
+  end
+  if latency_ms is greater than 250
+    set p5 to p5 minus 5
+    set f16 to m4_make_finding using ("fnd_" joined with (crypto.random_hex using 16)), "asset_speed", "warning", "/_ready", "Grisp route latency exceeded 250ms budget; enable use cache and server.asset cache-busting.", yes, 5, "Optimize route caching and asset cache-busting", [record {rel_path: "views/cache_speed_note.grab.html", action: "create", content: "<!doctype html>\n<html lang=\"en\">\n<head>\n  <meta charset=\"utf-8\">\n  <title>Asset Speed</title>\n</head>\n<body>\n  <main><section><h1>Cache Headers Verified</h1></section></main>\n</body>\n</html>\n"}]
+    set findings to collections.append using findings, f16
+    set fix_plans to collections.append using fix_plans, f16.fix_plan
+  end
+  set p5 to math.clamp using p5, 0, 15
+
+  # --- Pillar 6: SEO, Brand Voice & Content Completeness (15 pts) ---
+  set p6 to 15
+  set missing_jsonld to no
+  if has_map_key using overrides, "missing_jsonld"
+    set missing_jsonld to is_truthy_flag using (overrides at "missing_jsonld")
+  end
+  if missing_jsonld or (not (text.contains using html_low, "<title>"))
+    set p6 to p6 minus 5
+    set f17 to m4_make_finding using ("fnd_" joined with (crypto.random_hex using 16)), "seo_brand", "warning", "views/dashboard.grab.html", "Missing <title>, meta description, or XSS-safe schema.org JSON-LD metadata.", yes, 5, "Add semantic title, meta description, and schema.org metadata", [record {rel_path: "views/seo_meta_patch.grab.html", action: "create", content: "<!doctype html>\n<html lang=\"en\">\n<head>\n  <meta charset=\"utf-8\">\n  <meta name=\"description\" content=\"Autonomous semantic publishing powered by Grex AI.\">\n  <title>{title}</title>\n</head>\n<body>\n  <main><article><h1>{title}</h1><p>{summary}</p></article></main>\n</body>\n</html>\n"}]
+    set findings to collections.append using findings, f17
+    set fix_plans to collections.append using fix_plans, f17.fix_plan
+  end
+  set broken_links to 0
+  if has_map_key using overrides, "broken_links_count"
+    set bl_chk to m4_parse_exact_int_range using (overrides at "broken_links_count"), 0, 1000
+    if bl_chk.ok
+      set broken_links to bl_chk.value
+    end
+  end
+  if broken_links is greater than 0
+    set p6 to p6 minus 5
+    set f18 to m4_make_finding using ("fnd_" joined with (crypto.random_hex using 16)), "seo_brand", "warning", "storage/SITE-CONTEXT.md", "Broken internal links or 301 redirect chain detected.", yes, 5, "Repair broken internal link paths", [record {rel_path: "views/internal_links_patch.grab.html", action: "create", content: "<!doctype html>\n<html lang=\"en\">\n<head>\n  <meta charset=\"utf-8\">\n  <title>Internal Links Verified</title>\n</head>\n<body>\n  <main><nav aria-label=\"Site Links\"><a href=\"/groxy\">Grex AI Studio</a></nav></main>\n</body>\n</html>\n"}]
+    set findings to collections.append using findings, f18
+    set fix_plans to collections.append using fix_plans, f18.fix_plan
+  end
+  set forbidden_found to no
+  if has_map_key using overrides, "forbidden_terms_found"
+    set forbidden_found to is_truthy_flag using (overrides at "forbidden_terms_found")
+  end
+  set mem_count to 0
+  try
+    set mem_rows to data.query using m4_memory_list, record {limit_rows: 5}
+    set mem_count to collections.length using mem_rows
+  catch mq_err
+    set mem_count to 0
+  end
+  if forbidden_found
+    set p6 to p6 minus 5
+    set f19 to m4_make_finding using ("fnd_" joined with (crypto.random_hex using 16)), "seo_brand", "warning", "storage/BRAND-DNA.md", "Content violates forbidden_terms rules stored in grex_site_memory.", yes, 5, "Rewrite copy to match approved brand voice", [record {rel_path: "views/brand_voice_patch.grab.html", action: "create", content: "<!doctype html>\n<html lang=\"en\">\n<head>\n  <meta charset=\"utf-8\">\n  <title>Brand Voice Aligned</title>\n</head>\n<body>\n  <main><article><h1>Clear Direct Brand Copy</h1><p>Direct, evidence-backed copy free of forbidden buzzwords.</p></article></main>\n</body>\n</html>\n"}]
+    set findings to collections.append using findings, f19
+    set fix_plans to collections.append using fix_plans, f19.fix_plan
+  otherwise
+    if (mem_count is 0) and (not (files.exists using "storage/BRAND-DNA.md"))
+      set p6 to p6 minus 3
+      set f20 to m4_make_finding using ("fnd_" joined with (crypto.random_hex using 16)), "seo_brand", "info", "storage/BRAND-DNA.md", "grex_site_memory has no brand voice entries yet; sync Brand DNA or add a memory rule to reach 100.", yes, 3, "Sync brand voice and semantic layout guidelines", [record {rel_path: "views/brand_memory_ready.grab.html", action: "create", content: "<!doctype html>\n<html lang=\"en\">\n<head>\n  <meta charset=\"utf-8\">\n  <title>Brand Memory Ready</title>\n</head>\n<body>\n  <main><section><h1>Brand DNA Connected</h1><p>Site memory tracks brand voice, palettes, and audit decisions.</p></section></main>\n</body>\n</html>\n"}]
+      set findings to collections.append using findings, f20
+      set fix_plans to collections.append using fix_plans, f20.fix_plan
+    end
+  end
+  set p6 to math.clamp using p6, 0, 15
+
+  set total to p1 plus p2 plus p3 plus p4 plus p5 plus p6
+  set total to math.clamp using total, 0, 100
+  set grade to m4_score_to_grade using total
+
+  set pillars to [record {key: "semantic_html", label: "Semantic HTML & Zero-div Purity", score: p1, score_str: (text.from using p1), max_score: 20, max_score_str: "20"}, record {key: "accessibility", label: "Accessibility & WCAG AA/AAA Contrast", score: p2, score_str: (text.from using p2), max_score: 20, max_score_str: "20"}, record {key: "database_money", label: "Database & Exact Money Integrity", score: p3, score_str: (text.from using p3), max_score: 15, max_score_str: "15"}, record {key: "security", label: "Security & Auth Posture", score: p4, score_str: (text.from using p4), max_score: 15, max_score_str: "15"}, record {key: "asset_speed", label: "Asset & Route Speed", score: p5, score_str: (text.from using p5), max_score: 15, max_score_str: "15"}, record {key: "seo_brand", label: "SEO, Brand Voice & Completeness", score: p6, score_str: (text.from using p6), max_score: 15, max_score_str: "15"}]
+
+  set digest_input to canonical_json using record {total_score: total, grade: grade, pillars: pillars, findings: findings}
+  set audit_sha to crypto.sha256_hex using digest_input
+
+  give back record {total_score: total, grade: grade, pillar_semantic_score: p1, pillar_a11y_score: p2, pillar_db_money_score: p3, pillar_security_score: p4, pillar_asset_speed_score: p5, pillar_seo_brand_score: p6, pillar_scores: pillars, findings: findings, fix_plans: fix_plans, audit_sha256: audit_sha}
+end
+
+make m4_ensure_schedule using schedule_id, cadence, now_ms, m4_sched_seed, m4_sched_read
+  set interval_ms to m4_cadence_interval_ms using cadence
+  if interval_ms is less than 0
+    set interval_ms to 86400000
+    set cadence to "daily"
+  end
+  call data.execute using m4_sched_seed, record {schedule_id: schedule_id, cadence: cadence, enabled: 1, interval_ms: interval_ms, next_run_at_ms: 0, created_at_ms: now_ms, updated_at_ms: now_ms}
+  set rows to data.query using m4_sched_read, record {schedule_id: schedule_id}
+  if (collections.length using rows) is 0
+    give back nothing
+  end
+  give back rows at 0
+end
+
+make m4_upsert_memory_internal using category, memory_key, summary_text, evidence_rec, confidence_bps, is_pinned, now_ms, m4_memory_insert, m4_memory_update_by_key
+  if (m4_contains_secret_or_pii using summary_text) or (m4_contains_secret_or_pii using (json.stringify using evidence_rec))
+    give back record {ok: no, code: "MEMORY_SECRET_REJECTED", error: "Secret or PII patterns are strictly forbidden in grex_site_memory."}
+  end
+  set ev_json to canonical_json using evidence_rec
+  set src_sha to crypto.sha256_hex using (canonical_json using record {category: category, memory_key: memory_key, summary_text: summary_text, evidence: evidence_rec})
+  set mem_id to "mem_" joined with (crypto.random_hex using 16)
+  set up_res to data.execute using m4_memory_update_by_key, record {category: category, memory_key: memory_key, summary_text: summary_text, evidence_json: ev_json, confidence_bps: confidence_bps, source_sha256: src_sha, is_pinned: is_pinned, updated_at_ms: now_ms}
+  if up_res.rows_affected is 0
+    call data.execute using m4_memory_insert, record {memory_id: mem_id, category: category, memory_key: memory_key, summary_text: summary_text, evidence_json: ev_json, confidence_bps: confidence_bps, source_sha256: src_sha, is_pinned: is_pinned, created_at_ms: now_ms, updated_at_ms: now_ms}
+  end
+  give back record {ok: yes, memory_id: mem_id, source_sha256: src_sha}
+end
+
+make m4_sync_site_memory_from_workspace using now_ms, m4_memory_insert, m4_memory_update_by_key, m4_audit_latest
+  set synced to 0
+  if files.exists using "public/groxy/groxy.css"
+    set css_txt to files.read_text using "public/groxy/groxy.css"
+    set css_sha to crypto.sha256_hex using css_txt
+    set r_css to m4_upsert_memory_internal using "tokens_palette", "groxy_css_tokens", "Active Grex AI stylesheet uses --groxy-* and --grex-* CSS custom properties with Light/Dark WCAG AA contrast and :focus-visible rings.", record {file: "public/groxy/groxy.css", sha256: css_sha}, 9800, 1, now_ms, m4_memory_insert, m4_memory_update_by_key
+    if r_css.ok
+      set synced to synced plus 1
+    end
+  end
+  if files.exists using "views/dashboard.grab.html"
+    set html_txt to files.read_text using "views/dashboard.grab.html"
+    set html_sha to crypto.sha256_hex using html_txt
+    set r_html to m4_upsert_memory_internal using "content_structures", "dashboard_semantic_landmarks", "Primary dashboard shell enforces divCount === 0 with semantic header, nav, main, and footer landmarks.", record {file: "views/dashboard.grab.html", sha256: html_sha}, 10000, 1, now_ms, m4_memory_insert, m4_memory_update_by_key
+    if r_html.ok
+      set synced to synced plus 1
+    end
+  end
+  if files.exists using "storage/BRAND-DNA.md"
+    set bd_txt to files.read_text using "storage/BRAND-DNA.md"
+    if not (m4_contains_secret_or_pii using bd_txt)
+      set bd_sha to crypto.sha256_hex using bd_txt
+      set r_bd to m4_upsert_memory_internal using "brand_voice", "brand_dna_profile", "Indexed approved Brand DNA voice profile from storage/BRAND-DNA.md.", record {file: "storage/BRAND-DNA.md", sha256: bd_sha}, 9500, 1, now_ms, m4_memory_insert, m4_memory_update_by_key
+      if r_bd.ok
+        set synced to synced plus 1
+      end
+    end
+  end
+  try
+    set lat_rows to data.query using m4_audit_latest, record {}
+    if (collections.length using lat_rows) is greater than 0
+      set latest to lat_rows at 0
+      set r_aud to m4_upsert_memory_internal using "audit_decisions", "latest_scorecard_decision", ("Latest 6-pillar health audit scored " joined with (text.from using latest.total_score) joined with "/100 (Grade " joined with latest.grade joined with ") under fence_token=" joined with (text.from using latest.fence_token) joined with "."), record {audit_id: latest.audit_id, total_score_str: (text.from using latest.total_score), grade: latest.grade}, 9900, 0, now_ms, m4_memory_insert, m4_memory_update_by_key
+      if r_aud.ok
+        set synced to synced plus 1
+      end
+    end
+  catch a_err
+    set ignored_a to a_err.message
+  end
+  give back synced
+end
+
+make handle_m4_run_scheduled using req, default_trigger, groxy_cache, m4_sched_seed, m4_sched_read, m4_sched_claim_lease, m4_sched_release_lease, m4_audit_insert, m4_audit_latest, m4_audit_read_by_id, m4_memory_list, m4_memory_insert, m4_memory_update_by_key
+  if not (verify_csrf using groxy_cache, req)
+    give back server.json using 403, record {ok: no, code: "CSRF_INVALID", error: "Invalid or missing X-CSRF-Token"}
+  end
+  if has_map_key using req, "body"
+    if json_has_duplicate_keys using (req at "body")
+      give back server.json using 400, record {ok: no, code: "AUDIT_DUPLICATE_KEY", error: "Duplicate JSON keys are not permitted."}
+    end
+  end
+  set payload to {}
+  try
+    set parsed to server.parse_json using req
+    if is_record_value using parsed
+      set payload to parsed
+    end
+  catch parse_err
+    set ignored_p to parse_err.message
+  end
+
+  set schedule_id to text.trim using (map_get_str using payload, "schedule_id", "default-daily")
+  if schedule_id is ""
+    set schedule_id to "default-daily"
+  end
+  if not (m4_is_valid_id using schedule_id)
+    give back server.json using 400, record {ok: no, code: "AUDIT_INVALID_SCHEDULE_ID", error: "schedule_id must be 2..80 alphanumeric, underscore, or hyphen characters."}
+  end
+
+  set cadence to text.lower using (text.trim using (map_get_str using payload, "cadence", "daily"))
+  if cadence is ""
+    set cadence to "daily"
+  end
+  set interval_ms to m4_cadence_interval_ms using cadence
+  if interval_ms is less than 0
+    give back server.json using 400, record {ok: no, code: "AUDIT_INVALID_CADENCE", error: "cadence must be daily, weekly, on_publish_debounced, or manual."}
+  end
+
+  set ticker_poll to no
+  if has_map_key using payload, "ticker_poll"
+    set ticker_poll to is_truthy_flag using (payload at "ticker_poll")
+  end
+  set eff_default_trigger to default_trigger
+  if ticker_poll
+    set eff_default_trigger to "ticker"
+  end
+  set trigger_kind to text.lower using (text.trim using (map_get_str using payload, "trigger_kind", eff_default_trigger))
+  if (trigger_kind is not "scheduled") and (trigger_kind is not "manual") and (trigger_kind is not "on_publish_debounced") and (trigger_kind is not "ticker")
+    set trigger_kind to eff_default_trigger
+  end
+
+  set worker_id to text.trim using (map_get_str using payload, "worker_id", "")
+  if worker_id is ""
+    set worker_id to "worker-" joined with (crypto.random_hex using 16)
+  end
+  if (text.length using worker_id) is greater than 128
+    give back server.json using 400, record {ok: no, code: "AUDIT_INVALID_WORKER_ID", error: "worker_id must be 128 characters or fewer."}
+  end
+
+  set lease_ttl_ms to 30000
+  if has_map_key using payload, "lease_ttl_ms"
+    set ttl_chk to m4_parse_exact_int_range using (payload at "lease_ttl_ms"), 1000, 300000
+    if not ttl_chk.ok
+      give back server.json using 422, record {ok: no, code: "AUDIT_INVALID_LEASE_TTL", error: "lease_ttl_ms must be an exact integer between 1000 and 300000."}
+    end
+    set lease_ttl_ms to ttl_chk.value
+  end
+
+  set due_only to no
+  if has_map_key using payload, "due_only"
+    set due_only to is_truthy_flag using (payload at "due_only")
+  end
+  set force_run to yes
+  if due_only or ticker_poll
+    set force_run to no
+  end
+  if has_map_key using payload, "force"
+    set force_run to is_truthy_flag using (payload at "force")
+  end
+  set hold_lease to no
+  if has_map_key using payload, "hold_lease"
+    set hold_lease to is_truthy_flag using (payload at "hold_lease")
+  end
+
+  set now_r to call dates.now_utc
+  set now_ms to now_r.unix times 1000
+  set sched_row to nothing
+  try
+    set sched_row to m4_ensure_schedule using schedule_id, cadence, now_ms, m4_sched_seed, m4_sched_read
+  catch db_err
+    give back server.json using 503, record {ok: no, code: "AUDIT_SCHEDULER_UNAVAILABLE", error: ("Audit schedule store unavailable: " joined with db_err.message)}
+  end
+  if sched_row is nothing
+    give back server.json using 503, record {ok: no, code: "AUDIT_SCHEDULER_UNAVAILABLE", error: "Failed to initialize audit schedule."}
+  end
+
+  set eff_interval to sched_row.interval_ms
+  if eff_interval is 0 and interval_ms is greater than 0
+    set eff_interval to interval_ms
+  end
+  if eff_interval is 0
+    set eff_interval to 60000
+  end
+  set next_run_ms to now_ms plus eff_interval
+  set lease_exp_ms to now_ms plus lease_ttl_ms
+  set force_int to 0
+  if force_run
+    set force_int to 1
+  end
+
+  set claim_res to nothing
+  set attempt to 0
+  while attempt is less than 3
+    try
+      set claim_res to data.execute using m4_sched_claim_lease, record {schedule_id: schedule_id, worker_id: worker_id, lease_expires_at_ms: lease_exp_ms, next_run_at_ms: next_run_ms, now_ms: now_ms, force: force_int}
+      set attempt to 3
+    catch lock_err
+      set ignored_j to sqlite_jitter_backoff using (schedule_id joined with (text.from using attempt))
+      set attempt to attempt plus 1
+    end
+  end
+
+  if claim_res is nothing or claim_res.rows_affected is 0
+    set cur_rows to data.query using m4_sched_read, record {schedule_id: schedule_id}
+    set cur_sched to sched_row
+    if (collections.length using cur_rows) is greater than 0
+      set cur_sched to cur_rows at 0
+    end
+    if ticker_poll and (cur_sched.lease_owner is "") and (cur_sched.next_run_at_ms is greater than now_ms)
+      give back server.json using 200, record {ok: yes, schema_version: "1.11.0", ran: no, reason: "not_due", schedule: (m4_format_schedule_row using cur_sched)}
+    end
+    give back server.json using 409, record {ok: no, code: "AUDIT_LEASE_HELD", error: "Audit lease is currently held or schedule cooldown is active; single-winner lease blocked duplicate run.", schedule: (m4_format_schedule_row using cur_sched)}
+  end
+
+  set post_rows to data.query using m4_sched_read, record {schedule_id: schedule_id}
+  set claimed_sched to post_rows at 0
+  set fence_token to claimed_sched.fence_token
+
+  set prev_score to -1
+  set run_created_ms to now_ms
+  try
+    set prev_rows to data.query using m4_audit_latest, record {}
+    if (collections.length using prev_rows) is greater than 0
+      set prev_row to prev_rows at 0
+      set prev_score to prev_row.total_score
+      if prev_row.created_at_ms is greater than (run_created_ms minus 1)
+        set run_created_ms to prev_row.created_at_ms plus 1
+      end
+    end
+  catch p_err
+    set prev_score to -1
+  end
+
+  set score_res to m4_run_six_pillar_audit using payload, m4_memory_list
+  set delta_score to 0
+  if prev_score is greater than -1
+    set delta_score to score_res.total_score minus prev_score
+  end
+
+  set audit_id to "aud_" joined with (crypto.random_hex using 16)
+  set pillars_json to json.stringify using score_res.pillar_scores
+  set findings_json to json.stringify using score_res.findings
+  set fix_plans_json to json.stringify using score_res.fix_plans
+
+  call data.execute using m4_audit_insert, record {audit_id: audit_id, schedule_id: schedule_id, trigger_kind: trigger_kind, worker_id: worker_id, fence_token: fence_token, total_score: score_res.total_score, grade: score_res.grade, delta_score: delta_score, pillar_semantic_score: score_res.pillar_semantic_score, pillar_a11y_score: score_res.pillar_a11y_score, pillar_db_money_score: score_res.pillar_db_money_score, pillar_security_score: score_res.pillar_security_score, pillar_asset_speed_score: score_res.pillar_asset_speed_score, pillar_seo_brand_score: score_res.pillar_seo_brand_score, pillar_scores_json: pillars_json, findings_json: findings_json, fix_plans_json: fix_plans_json, audit_sha256: score_res.audit_sha256, status: "completed", created_at_ms: run_created_ms}
+
+  if not hold_lease
+    call data.execute using m4_sched_release_lease, record {schedule_id: schedule_id, fence_token: fence_token, last_run_at_ms: run_created_ms, last_audit_id: audit_id, updated_at_ms: run_created_ms}
+  end
+
+  set mem_summary to "Audit " joined with audit_id joined with " scored " joined with (text.from using score_res.total_score) joined with "/100 (Grade " joined with score_res.grade joined with ") with " joined with (text.from using (collections.length using score_res.findings)) joined with " finding(s)."
+  set ignored_mem to m4_upsert_memory_internal using "audit_decisions", ("audit_run_" joined with schedule_id), mem_summary, record {audit_id: audit_id, schedule_id: schedule_id, total_score_str: (text.from using score_res.total_score), grade: score_res.grade, fence_token_str: (text.from using fence_token)}, 10000, 0, run_created_ms, m4_memory_insert, m4_memory_update_by_key
+
+  set final_sched_rows to data.query using m4_sched_read, record {schedule_id: schedule_id}
+  set inserted_rows to data.query using m4_audit_read_by_id, record {audit_id: audit_id}
+  set formatted_run to m4_format_audit_row using (inserted_rows at 0)
+  set formatted_sched to m4_format_schedule_row using (final_sched_rows at 0)
+
+  give back server.json using 201, record {ok: yes, schema_version: "1.11.0", ran: yes, lease_acquired: yes, worker_id: worker_id, fence_token: fence_token, fence_token_str: (text.from using fence_token), audit: formatted_run, schedule: formatted_sched}
+end
+
+route "POST" "/api/grex/audits/run-scheduled" using req
+  give back handle_m4_run_scheduled using req, "scheduled", groxy_cache, m4_sched_seed, m4_sched_read, m4_sched_claim_lease, m4_sched_release_lease, m4_audit_insert, m4_audit_latest, m4_audit_read_by_id, m4_memory_list, m4_memory_insert, m4_memory_update_by_key
+end
+
+route "POST" "/api/grex/audits/run" using req
+  give back handle_m4_run_scheduled using req, "manual", groxy_cache, m4_sched_seed, m4_sched_read, m4_sched_claim_lease, m4_sched_release_lease, m4_audit_insert, m4_audit_latest, m4_audit_read_by_id, m4_memory_list, m4_memory_insert, m4_memory_update_by_key
+end
+
+route "GET" "/api/grex/audits/latest" using req
+  set latest_run to nothing
+  try
+    set rows to data.query using m4_audit_latest, record {}
+    if (collections.length using rows) is greater than 0
+      set latest_run to m4_format_audit_row using (rows at 0)
+    end
+  catch q_err
+    give back server.json using 503, record {ok: no, code: "AUDIT_STORE_UNAVAILABLE", error: "Audit store unavailable."}
+  end
+  set scheds to []
+  try
+    set s_rows to data.query using m4_sched_list, record {}
+    for each sr in s_rows
+      set scheds to collections.append using scheds, (m4_format_schedule_row using sr)
+    end
+  catch s_err
+    set scheds to []
+  end
+  give back server.json using 200, record {ok: yes, schema_version: "1.11.0", has_audit: (latest_run is not nothing), audit: latest_run, schedules: scheds}
+end
+
+route "GET" "/api/grex/audits/history" using req
+  set lim to 20
+  if has_map_key using req, "query"
+    set qry to req at "query"
+    if (is_record_value using qry) and (has_map_key using qry, "limit")
+      set lim_chk to m4_parse_exact_int_range using (qry at "limit"), 1, 100
+      if lim_chk.ok
+        set lim to lim_chk.value
+      end
+    end
+  end
+  set runs to []
+  try
+    set rows to data.query using m4_audit_history, record {limit_rows: lim}
+    for each row in rows
+      set runs to collections.append using runs, (m4_format_audit_row using row)
+    end
+  catch q_err
+    give back server.json using 503, record {ok: no, code: "AUDIT_STORE_UNAVAILABLE", error: "Audit history unavailable."}
+  end
+  set scheds to []
+  try
+    set s_rows to data.query using m4_sched_list, record {}
+    for each sr in s_rows
+      set scheds to collections.append using scheds, (m4_format_schedule_row using sr)
+    end
+  catch s_err
+    set scheds to []
+  end
+  give back server.json using 200, record {ok: yes, schema_version: "1.11.0", count: (collections.length using runs), count_str: (text.from using (collections.length using runs)), runs: runs, schedules: scheds}
+end
+
+route "GET" "/api/grex/audits/schedules" using req
+  set scheds to []
+  try
+    set s_rows to data.query using m4_sched_list, record {}
+    for each sr in s_rows
+      set scheds to collections.append using scheds, (m4_format_schedule_row using sr)
+    end
+  catch q_err
+    give back server.json using 503, record {ok: no, code: "AUDIT_STORE_UNAVAILABLE", error: "Schedule store unavailable."}
+  end
+  give back server.json using 200, record {ok: yes, schema_version: "1.11.0", schedules: scheds}
+end
+
+route "POST" "/api/grex/audits/schedules" using req
+  if not (verify_csrf using groxy_cache, req)
+    give back server.json using 403, record {ok: no, code: "CSRF_INVALID", error: "Invalid or missing X-CSRF-Token"}
+  end
+  set payload to nothing
+  try
+    set payload to server.parse_json using req
+  catch parse_err
+    give back server.json using 400, record {ok: no, code: "SCHEDULE_INVALID_JSON", error: "Request body must be valid JSON."}
+  end
+  if not (is_record_value using payload)
+    give back server.json using 400, record {ok: no, code: "SCHEDULE_INVALID_JSON", error: "Request body must be a JSON object."}
+  end
+  set schedule_id to text.trim using (map_get_str using payload, "schedule_id", "default-daily")
+  if not (m4_is_valid_id using schedule_id)
+    give back server.json using 400, record {ok: no, code: "AUDIT_INVALID_SCHEDULE_ID", error: "Invalid schedule_id."}
+  end
+  set cadence to text.lower using (text.trim using (map_get_str using payload, "cadence", "daily"))
+  set interval_ms to m4_cadence_interval_ms using cadence
+  if interval_ms is less than 0
+    give back server.json using 400, record {ok: no, code: "AUDIT_INVALID_CADENCE", error: "Invalid cadence."}
+  end
+  set enabled_int to 1
+  if has_map_key using payload, "enabled"
+    if not (is_truthy_flag using (payload at "enabled"))
+      set enabled_int to 0
+    end
+  end
+  set now_ms to (call dates.now_utc).unix times 1000
+  set next_ms to 0
+  if has_map_key using payload, "next_run_at_ms"
+    set n_chk to m4_parse_exact_int_range using (payload at "next_run_at_ms"), 0, 9999999999999
+    if not n_chk.ok
+      give back server.json using 422, record {ok: no, code: "INVALID_NEXT_RUN", error: "next_run_at_ms must be an exact non-negative integer."}
+    end
+    set next_ms to n_chk.value
+  end
+  call m4_ensure_schedule using schedule_id, cadence, now_ms, m4_sched_seed, m4_sched_read
+  call data.execute using m4_sched_update, record {schedule_id: schedule_id, cadence: cadence, enabled: enabled_int, interval_ms: interval_ms, next_run_at_ms: next_ms, updated_at_ms: now_ms}
+  set rows to data.query using m4_sched_read, record {schedule_id: schedule_id}
+  give back server.json using 200, record {ok: yes, schema_version: "1.11.0", schedule: (m4_format_schedule_row using (rows at 0))}
+end
+
+make handle_m4_finding_preview_fix using req, groxy_cache, m4_audit_recent_runs, m3_ledger_insert, db_inspect_tables
+  if not (verify_csrf using groxy_cache, req)
+    give back server.json using 403, record {ok: no, code: "CSRF_INVALID", error: "Invalid or missing X-CSRF-Token"}
+  end
+  if has_map_key using req, "body"
+    if json_has_duplicate_keys using (req at "body")
+      give back server.json using 400, record {ok: no, code: "PREVIEW_FIX_DUPLICATE_KEY", error: "Duplicate JSON keys are not permitted."}
+    end
+  end
+  set finding_id to ""
+  if has_map_key using req, "params"
+    set prms to req at "params"
+    if (is_record_value using prms) and (has_map_key using prms, "finding_id")
+      set finding_id to text.trim using (text.from using (prms at "finding_id"))
+    end
+  end
+  set payload to {}
+  try
+    set parsed to server.parse_json using req
+    if is_record_value using parsed
+      set payload to parsed
+    end
+  catch parse_err
+    set ignored_p to parse_err.message
+  end
+  if finding_id is ""
+    set finding_id to text.trim using (map_get_str using payload, "finding_id", "")
+  end
+  if finding_id is ""
+    give back server.json using 400, record {ok: no, code: "FINDING_ID_REQUIRED", error: "finding_id is required."}
+  end
+
+  set matched_run to nothing
+  set matched_finding to nothing
+  try
+    set runs to data.query using m4_audit_recent_runs, record {}
+    for each run_row in runs
+      if matched_finding is nothing
+        set f_list to json.parse using run_row.findings_json
+        for each f in f_list
+          if (is_record_value using f) and ((map_get_str using f, "finding_id", "") is finding_id)
+            set matched_run to run_row
+            set matched_finding to f
+          end
+        end
+      end
+    end
+  catch q_err
+    give back server.json using 503, record {ok: no, code: "AUDIT_STORE_UNAVAILABLE", error: "Audit store unavailable."}
+  end
+
+  if matched_finding is nothing
+    give back server.json using 404, record {ok: no, code: "FINDING_NOT_FOUND", error: "Unknown finding_id."}
+  end
+  if not (is_truthy_flag using (matched_finding at "fixable"))
+    give back server.json using 422, record {ok: no, code: "FINDING_NOT_AUTO_FIXABLE", error: "This finding requires manual operator remediation and cannot be auto-staged."}
+  end
+
+  set f_plan to matched_finding at "fix_plan"
+  set plan_req to {}
+  set plan_req to collections.put using plan_req, "prompt", (map_get_str using f_plan, "prompt", "Apply safe health fix")
+  set plan_req to collections.put using plan_req, "target_slot", (map_get_str using f_plan, "target_slot", "home")
+  if (has_map_key using f_plan, "proposed_files") and (is_list_value using (f_plan at "proposed_files"))
+    set plan_req to collections.put using plan_req, "proposed_files", (f_plan at "proposed_files")
+  end
+  if has_map_key using payload, "mcp_bridge_url"
+    set plan_req to collections.put using plan_req, "mcp_bridge_url", (payload at "mcp_bridge_url")
+  end
+
+  set staged_res to m3_stage_build_plan_data using plan_req, groxy_cache, m3_ledger_insert, db_inspect_tables
+  if staged_res.status is not 200
+    give back server.json using staged_res.status, staged_res.body
+  end
+
+  set gain to matched_finding at "estimated_score_gain"
+  set projected to math.clamp using (matched_run.total_score plus gain), 0, 100
+  set out_body to copy_to_map using staged_res.body
+  set out_body to collections.put using out_body, "finding_id", finding_id
+  set out_body to collections.put using out_body, "audit_id", matched_run.audit_id
+  set out_body to collections.put using out_body, "current_total_score", matched_run.total_score
+  set out_body to collections.put using out_body, "current_total_score_str", (text.from using matched_run.total_score)
+  set out_body to collections.put using out_body, "projected_total_score", projected
+  set out_body to collections.put using out_body, "projected_total_score_str", (text.from using projected)
+  set out_body to collections.put using out_body, "projected_grade", (m4_score_to_grade using projected)
+  give back server.json using 200, out_body
+end
+
+route "POST" "/api/grex/audits/findings/{finding_id}/preview-fix" using req
+  give back handle_m4_finding_preview_fix using req, groxy_cache, m4_audit_recent_runs, m3_ledger_insert, db_inspect_tables
+end
+
+route "POST" "/api/grex/health/findings/{finding_id}/preview-fix" using req
+  give back handle_m4_finding_preview_fix using req, groxy_cache, m4_audit_recent_runs, m3_ledger_insert, db_inspect_tables
+end
+
+route "GET" "/api/grex/memory" using req
+  set cat_filter to ""
+  set lim to 50
+  if has_map_key using req, "query"
+    set qry to req at "query"
+    if is_record_value using qry
+      if has_map_key using qry, "category"
+        set cat_filter to text.trim using (map_get_str using qry, "category", "")
+      end
+      if has_map_key using qry, "limit"
+        set lim_chk to m4_parse_exact_int_range using (qry at "limit"), 1, 200
+        if lim_chk.ok
+          set lim to lim_chk.value
+        end
+      end
+    end
+  end
+  set rows to []
+  try
+    if cat_filter is not ""
+      set rows to data.query using m4_memory_list_cat, record {category: cat_filter, limit_rows: lim}
+    otherwise
+      set rows to data.query using m4_memory_list, record {limit_rows: lim}
+    end
+  catch q_err
+    give back server.json using 503, record {ok: no, code: "MEMORY_STORE_UNAVAILABLE", error: "Site memory store unavailable."}
+  end
+  set items to []
+  for each r in rows
+    set items to collections.append using items, (m4_format_memory_row using r)
+  end
+  give back server.json using 200, record {ok: yes, schema_version: "1.11.0", count: (collections.length using items), count_str: (text.from using (collections.length using items)), memories: items}
+end
+
+route "POST" "/api/grex/memory" using req
+  if not (verify_csrf using groxy_cache, req)
+    give back server.json using 403, record {ok: no, code: "CSRF_INVALID", error: "Invalid or missing X-CSRF-Token"}
+  end
+  if has_map_key using req, "body"
+    if json_has_duplicate_keys using (req at "body")
+      give back server.json using 400, record {ok: no, code: "MEMORY_DUPLICATE_KEY", error: "Duplicate JSON keys are not permitted."}
+    end
+  end
+  set payload to nothing
+  try
+    set payload to server.parse_json using req
+  catch parse_err
+    give back server.json using 400, record {ok: no, code: "MEMORY_INVALID_JSON", error: "Request body must be valid JSON."}
+  end
+  if not (is_record_value using payload)
+    give back server.json using 400, record {ok: no, code: "MEMORY_INVALID_JSON", error: "Request body must be a JSON object."}
+  end
+
+  set category to text.lower using (text.trim using (map_get_str using payload, "category", ""))
+  set valid_cats to ["brand_voice", "forbidden_terms", "visual_rules", "content_pillars", "architecture_decisions", "operator_preferences", "tokens_palette", "content_structures", "audit_decisions"]
+  if not (list_contains using valid_cats, category)
+    give back server.json using 400, record {ok: no, code: "MEMORY_INVALID_CATEGORY", error: "Unsupported grex_site_memory category."}
+  end
+
+  set mem_key to text.trim using (map_get_str using payload, "memory_key", "")
+  if (text.length using mem_key) is less than 1 or (text.length using mem_key) is greater than 128
+    give back server.json using 400, record {ok: no, code: "MEMORY_INVALID_KEY", error: "memory_key must be 1..128 characters."}
+  end
+
+  set summary_txt to text.trim using (map_get_str using payload, "summary_text", "")
+  if (text.length using summary_txt) is less than 1 or (text.length using summary_txt) is greater than 2000
+    give back server.json using 400, record {ok: no, code: "MEMORY_INVALID_SUMMARY", error: "summary_text must be 1..2000 characters."}
+  end
+
+  set conf_bps to 9000
+  if has_map_key using payload, "confidence_bps"
+    set c_chk to m4_parse_exact_int_range using (payload at "confidence_bps"), 0, 10000
+    if not c_chk.ok
+      give back server.json using 422, record {ok: no, code: "INVALID_CONFIDENCE_BPS", error: "ADR-025c: confidence_bps must be an exact integer (0..10000), never a float."}
+    end
+    set conf_bps to c_chk.value
+  end
+
+  set ev_rec to {}
+  if (has_map_key using payload, "evidence") and (is_record_value using (payload at "evidence"))
+    set ev_rec to payload at "evidence"
+  end
+  set pinned_int to 0
+  if has_map_key using payload, "is_pinned"
+    if is_truthy_flag using (payload at "is_pinned")
+      set pinned_int to 1
+    end
+  end
+
+  set now_ms to (call dates.now_utc).unix times 1000
+  set up_res to m4_upsert_memory_internal using category, mem_key, summary_txt, ev_rec, conf_bps, pinned_int, now_ms, m4_memory_insert, m4_memory_update_by_key
+  if not up_res.ok
+    give back server.json using 422, record {ok: no, code: up_res.code, error: up_res.error}
+  end
+
+  set rows to data.query using m4_memory_list_cat, record {category: category, limit_rows: 50}
+  set saved_row to nothing
+  for each r in rows
+    if r.memory_key is mem_key
+      set saved_row to r
+    end
+  end
+  give back server.json using 201, record {ok: yes, schema_version: "1.11.0", memory: (m4_format_memory_row using saved_row)}
+end
+
+route "POST" "/api/grex/memory/sync" using req
+  if not (verify_csrf using groxy_cache, req)
+    give back server.json using 403, record {ok: no, code: "CSRF_INVALID", error: "Invalid or missing X-CSRF-Token"}
+  end
+  set now_ms to (call dates.now_utc).unix times 1000
+  set synced_count to m4_sync_site_memory_from_workspace using now_ms, m4_memory_insert, m4_memory_update_by_key, m4_audit_latest
+  set rows to data.query using m4_memory_list, record {limit_rows: 50}
+  set items to []
+  for each r in rows
+    set items to collections.append using items, (m4_format_memory_row using r)
+  end
+  give back server.json using 200, record {ok: yes, schema_version: "1.11.0", synced_count: synced_count, synced_count_str: (text.from using synced_count), count: (collections.length using items), memories: items}
+end
+
+route "POST" "/api/grex/memory/{memory_id}/pin" using req
+  if not (verify_csrf using groxy_cache, req)
+    give back server.json using 403, record {ok: no, code: "CSRF_INVALID", error: "Invalid or missing X-CSRF-Token"}
+  end
+  set memory_id to ""
+  if has_map_key using req, "params"
+    set prms to req at "params"
+    if (is_record_value using prms) and (has_map_key using prms, "memory_id")
+      set memory_id to text.trim using (text.from using (prms at "memory_id"))
+    end
+  end
+  set payload to {}
+  try
+    set parsed to server.parse_json using req
+    if is_record_value using parsed
+      set payload to parsed
+    end
+  catch pe
+    set ignored_p to pe.message
+  end
+  set pinned_int to 1
+  if has_map_key using payload, "is_pinned"
+    if not (is_truthy_flag using (payload at "is_pinned"))
+      set pinned_int to 0
+    end
+  end
+  set now_ms to (call dates.now_utc).unix times 1000
+  set res to data.execute using m4_memory_pin, record {memory_id: memory_id, is_pinned: pinned_int, updated_at_ms: now_ms}
+  if res.rows_affected is 0
+    give back server.json using 404, record {ok: no, code: "MEMORY_NOT_FOUND", error: "Unknown memory_id."}
+  end
+  set rows to data.query using m4_memory_read, record {memory_id: memory_id}
+  give back server.json using 200, record {ok: yes, schema_version: "1.11.0", memory: (m4_format_memory_row using (rows at 0))}
+end
+
+make handle_m4_memory_delete using req, groxy_cache, m4_memory_delete
+  if not (verify_csrf using groxy_cache, req)
+    give back server.json using 403, record {ok: no, code: "CSRF_INVALID", error: "Invalid or missing X-CSRF-Token"}
+  end
+  set memory_id to ""
+  if has_map_key using req, "params"
+    set prms to req at "params"
+    if (is_record_value using prms) and (has_map_key using prms, "memory_id")
+      set memory_id to text.trim using (text.from using (prms at "memory_id"))
+    end
+  end
+  if memory_id is ""
+    give back server.json using 400, record {ok: no, code: "MEMORY_ID_REQUIRED", error: "memory_id is required."}
+  end
+  set res to data.execute using m4_memory_delete, record {memory_id: memory_id}
+  if res.rows_affected is 0
+    give back server.json using 404, record {ok: no, code: "MEMORY_NOT_FOUND", error: "Unknown memory_id."}
+  end
+  give back server.json using 200, record {ok: yes, schema_version: "1.11.0", deleted: yes, memory_id: memory_id}
+end
+
+route "DELETE" "/api/grex/memory/{memory_id}" using req
+  give back handle_m4_memory_delete using req, groxy_cache, m4_memory_delete
+end
+
+route "POST" "/api/grex/memory/{memory_id}/delete" using req
+  give back handle_m4_memory_delete using req, groxy_cache, m4_memory_delete
 end

@@ -81,6 +81,7 @@ def find_grab_binary() -> str:
     if on_path:
         return on_path
     candidates = [
+        REPO_ROOT / "tmp" / "grab.exe",
         Path(r"C:\Development\grab.progress\dist\grab-windows-amd64.exe"),
         Path(r"C:\Development\grab.progress\grab.exe"),
         Path("/usr/local/bin/grab"),
@@ -204,7 +205,7 @@ def wait_for_health(base_url, proc, label, timeout_s=20.0, log_path=None):
 
 
 def copy_clean_dir(src_dir: Path, dst_dir: Path):
-    ignore = shutil.ignore_patterns("storage", ".git", "node_modules", "__pycache__", "dist")
+    ignore = shutil.ignore_patterns("storage", ".git", "node_modules", "__pycache__", "dist", "tmp")
     shutil.copytree(src_dir, dst_dir, ignore=ignore, dirs_exist_ok=True)
     (dst_dir / "storage").mkdir(parents=True, exist_ok=True)
 
@@ -287,11 +288,14 @@ def gate_1_static_and_format(grab_bin: str):
         REPO_ROOT / "public" / "groxy" / "section-copilot.js",
         REPO_ROOT / "public" / "groxy" / "author-studio.js",
         REPO_ROOT / "public" / "groxy" / "research-radar.js",
+        REPO_ROOT / "public" / "groxy" / "icons.js",
+        REPO_ROOT / "public" / "groxy" / "stack-builder.js",
     ]:
         src = js_file.read_text(encoding="utf-8")
         code_only = re.sub(r"/\*[\s\S]*?\*/|//.*", "", src)
         assert ".innerHTML" not in code_only, f"{js_file.name} must never reference .innerHTML"
         assert not re.search(r"\beval\s*\(", code_only), f"{js_file.name} must never call eval()"
+        assert not re.search(r"\.style\.", code_only), f"{js_file.name} must not mutate .style.*" if js_file.name in ("icons.js", "stack-builder.js") else ""
 
     # Hardened --read-only container deployment verification
     compose_path = REPO_ROOT / "deploy" / "docker-compose.yml"
@@ -333,6 +337,7 @@ def gate_2_node_tests():
         "tests/unit_section_copilot.test.js",
         "tests/unit_author_studio.test.js",
         "tests/unit_research_radar.test.js",
+        "tests/unit_stack_builder.test.js",
     ])
     print("  [PASS] Gate 2 complete (all unit & DOM tests passed).")
 
@@ -572,6 +577,7 @@ def gate_3b_live_cross_layer(grab_bin: str):
     procs = []
     log_files = []
     tmp_root = Path(tempfile.mkdtemp(prefix="groxy_e2e_"))
+    mcp_bridge = None
     try:
         cms_tmp = tmp_root / "grablab-cms"
         builder_tmp = tmp_root / "grex-builder"
@@ -583,6 +589,35 @@ def gate_3b_live_cross_layer(grab_bin: str):
         # Ensure storage subdirectories exist for snapshots and approved migrations
         (groxy_tmp / "storage" / "snapshots").mkdir(parents=True, exist_ok=True)
         (groxy_tmp / "storage" / "approved_migrations").mkdir(parents=True, exist_ok=True)
+
+        # Create clean target GRAB site workspace for Milestone 3A/3B MCP stack inspection, sandbox dry-run, palette & snapshot restore
+        m3b_site_tmp = tmp_root / "m3b-target-site"
+        (m3b_site_tmp / "src").mkdir(parents=True, exist_ok=True)
+        (m3b_site_tmp / "views").mkdir(parents=True, exist_ok=True)
+        (m3b_site_tmp / "migrations").mkdir(parents=True, exist_ok=True)
+        (m3b_site_tmp / "public" / "grex").mkdir(parents=True, exist_ok=True)
+        (m3b_site_tmp / "storage" / "snapshots").mkdir(parents=True, exist_ok=True)
+        (m3b_site_tmp / "src" / "app.grab").write_text(
+            'use server\n\nroute "GET" "/"\n  give back server.html using "../views/home.grab.html", record {title: "Target Site"}\nend\n',
+            encoding="utf-8",
+            newline="\n",
+        )
+        (m3b_site_tmp / "views" / "home.grab.html").write_text(
+            '<!doctype html>\n<html lang="en">\n<head>\n  <meta charset="utf-8">\n  <title>{title}</title>\n</head>\n<body>\n  <main>\n    <h1>{title}</h1>\n  </main>\n</body>\n</html>\n',
+            encoding="utf-8",
+            newline="\n",
+        )
+
+        # Start loopback grab mcp HTTP-to-stdio bridge for Milestone 3A/3B integration
+        sys.path.insert(0, str(REPO_ROOT / "scripts"))
+        from grab_mcp_http_bridge import start_mcp_http_bridge
+        bridge_server, bridge_thread, bridge_proxy, bridge_url = start_mcp_http_bridge(
+            grab_bin=grab_bin,
+            workspace=str(m3b_site_tmp),
+            allow_write=True,
+        )
+        mcp_bridge = (bridge_server, bridge_thread, bridge_proxy)
+        bridge_port = bridge_server.server_address[1]
 
         # Commerce approval consumption uses GRAB's durable SQLite transaction
         # store. Migrations remain an explicit deployment step, never request-time.
@@ -730,12 +765,12 @@ def gate_3b_live_cross_layer(grab_bin: str):
                 "--allow-write",
                 "storage",
                 "--allow-net",
-                f"127.0.0.1:{cms_port},127.0.0.1:{builder_port},127.0.0.1:9490,127.0.0.1:{research_port}",
+                f"127.0.0.1:{cms_port},127.0.0.1:{builder_port},127.0.0.1:9490,127.0.0.1:{research_port},127.0.0.1:{bridge_port}",
                 "--allow-env",
-                "GROXY_CMS_URL,GROXY_CMS_MCP_TOKEN,GROXY_BUILDER_URL,GROXY_OPERATOR_ID,GROXY_DB_CONSULTANT_ENABLED,GROXY_EMAIL_FLOWS_BYOK_URL,GROXY_EMAIL_FLOWS_ALLOW_ORIGIN,GROXY_EMAIL_FLOWS_API_KEY,GROXY_COMMERCE_BYOK_URL,GROXY_COMMERCE_BYOK_ALLOW_ORIGIN,GROXY_COMMERCE_BYOK_API_KEY,GROXY_COMMERCE_BYOK_MODEL,GROXY_AUTHOR_BYOK_URL,GROXY_AUTHOR_BYOK_ALLOW_ORIGIN,GROXY_AUTHOR_BYOK_API_KEY,GROXY_AUTHOR_BYOK_MODEL,GROXY_WEB_RESEARCH_ENABLED,GROXY_RESEARCH_TEST_ORIGIN,GROXY_GSC_TEST_BASE_URL,GROXY_MASTER_KEY",
+                "GROXY_CMS_URL,GROXY_CMS_MCP_TOKEN,GROXY_BUILDER_URL,GROXY_OPERATOR_ID,GROXY_DB_CONSULTANT_ENABLED,GROXY_EMAIL_FLOWS_BYOK_URL,GROXY_EMAIL_FLOWS_ALLOW_ORIGIN,GROXY_EMAIL_FLOWS_API_KEY,GROXY_COMMERCE_BYOK_URL,GROXY_COMMERCE_BYOK_ALLOW_ORIGIN,GROXY_COMMERCE_BYOK_API_KEY,GROXY_COMMERCE_BYOK_MODEL,GROXY_AUTHOR_BYOK_URL,GROXY_AUTHOR_BYOK_ALLOW_ORIGIN,GROXY_AUTHOR_BYOK_API_KEY,GROXY_AUTHOR_BYOK_MODEL,GROXY_WEB_RESEARCH_ENABLED,GROXY_RESEARCH_TEST_ORIGIN,GROXY_GSC_TEST_BASE_URL,GROXY_MASTER_KEY,GROXY_GRAB_MCP_BRIDGE_URL",
                 "src/groxy.grab",
             ]
-        groxy_environment = {**os.environ, "GROXY_CMS_URL": cms_url, "GROXY_CMS_MCP_TOKEN": cms_token, "GROXY_BUILDER_URL": builder_url, "GROXY_OPERATOR_ID": "e2e-admin", "GROXY_DB_CONSULTANT_ENABLED": "", "GROXY_EMAIL_FLOWS_BYOK_URL": "https://169.254.169.254/latest/meta-data", "GROXY_EMAIL_FLOWS_ALLOW_ORIGIN": "https://169.254.169.254", "GROXY_EMAIL_FLOWS_API_KEY": "e2e-only-secret", "GROXY_COMMERCE_BYOK_URL": "https://169.254.169.254/latest/meta-data", "GROXY_COMMERCE_BYOK_ALLOW_ORIGIN": "https://169.254.169.254", "GROXY_COMMERCE_BYOK_API_KEY": "e2e-only-secret", "GROXY_COMMERCE_BYOK_MODEL": "test-model", "GROXY_AUTHOR_BYOK_URL": "https://169.254.169.254/latest/meta-data", "GROXY_AUTHOR_BYOK_ALLOW_ORIGIN": "https://169.254.169.254", "GROXY_AUTHOR_BYOK_API_KEY": "e2e-only-secret", "GROXY_AUTHOR_BYOK_MODEL": "test-model", "GROXY_WEB_RESEARCH_ENABLED": "false", "GROXY_RESEARCH_TEST_ORIGIN": mock_research_url, "GROXY_GSC_TEST_BASE_URL": mock_research_url, "GROXY_MASTER_KEY": "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef"}
+        groxy_environment = {**os.environ, "GROXY_CMS_URL": cms_url, "GROXY_CMS_MCP_TOKEN": cms_token, "GROXY_BUILDER_URL": builder_url, "GROXY_OPERATOR_ID": "e2e-admin", "GROXY_DB_CONSULTANT_ENABLED": "", "GROXY_EMAIL_FLOWS_BYOK_URL": "https://169.254.169.254/latest/meta-data", "GROXY_EMAIL_FLOWS_ALLOW_ORIGIN": "https://169.254.169.254", "GROXY_EMAIL_FLOWS_API_KEY": "e2e-only-secret", "GROXY_COMMERCE_BYOK_URL": "https://169.254.169.254/latest/meta-data", "GROXY_COMMERCE_BYOK_ALLOW_ORIGIN": "https://169.254.169.254", "GROXY_COMMERCE_BYOK_API_KEY": "e2e-only-secret", "GROXY_COMMERCE_BYOK_MODEL": "test-model", "GROXY_AUTHOR_BYOK_URL": "https://169.254.169.254/latest/meta-data", "GROXY_AUTHOR_BYOK_ALLOW_ORIGIN": "https://169.254.169.254", "GROXY_AUTHOR_BYOK_API_KEY": "e2e-only-secret", "GROXY_AUTHOR_BYOK_MODEL": "test-model", "GROXY_WEB_RESEARCH_ENABLED": "false", "GROXY_RESEARCH_TEST_ORIGIN": mock_research_url, "GROXY_GSC_TEST_BASE_URL": mock_research_url, "GROXY_MASTER_KEY": "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef", "GROXY_GRAB_MCP_BRIDGE_URL": bridge_url}
         groxy_proc = subprocess.Popen(
             groxy_command,
             cwd=str(groxy_tmp),
@@ -3597,6 +3632,162 @@ def gate_3b_live_cross_layer(grab_bin: str):
         _, _, rad_restored_raw = http_request(f"{builder_url}/api/studio/state")
         assert json.loads(rad_restored_raw)["draft"]["templates"]["home"] == rad_home_before
 
+        # Milestone 3B: Ask Your Stack, Blast-Radius Gate, 0%->100% SSE Stream, Palette Extractor & SHA-256 Restore
+        st_ask, _, ask_raw = http_request(
+            f"{groxy_url}/api/grex/stack/ask",
+            method="POST",
+            headers={"X-CSRF-Token": groxy_csrf},
+            json_body={"question": "Is my system built for subscription handling?"},
+        )
+        assert st_ask == 200, f"stack/ask failed ({st_ask}): {ask_raw}"
+        ask_json = json.loads(ask_raw)
+        assert ask_json["read_only"] is True and ask_json["mcp_bridge_connected"] is True
+        assert ask_json["question_answer"]["domain"] == "subscriptions"
+        assert ask_json["question_answer"]["verdict"] == "Not Built", f"Unexpected verdict: {ask_json['question_answer']}"
+        assert len(ask_json["question_answer"]["missing_layers"]) >= 1
+
+        # Blocked proposal (wrapper <div>) withholds approval_token
+        st_blk, _, blk_raw = http_request(
+            f"{groxy_url}/api/grex/stack/plan",
+            method="POST",
+            headers={"X-CSRF-Token": groxy_csrf},
+            json_body={
+                "prompt": "Bad div layout",
+                "proposed_files": [{"rel_path": "views/bad_m3.grab.html", "action": "create", "content": "<main><div>Bad</div></main>\n"}],
+            },
+        )
+        assert st_blk == 200, f"blocked plan failed: {blk_raw}"
+        blk_json = json.loads(blk_raw)
+        assert blk_json["severity"] == "Blocked" and blk_json["apply_eligible"] is False and blk_json["approval_token"] == ""
+
+        # Valid Safe prompt -> Safe + sandbox dry-run pass + btok_m3_ token
+        st_safe_plan, _, safe_plan_raw = http_request(
+            f"{groxy_url}/api/grex/stack/plan",
+            method="POST",
+            headers={"X-CSRF-Token": groxy_csrf},
+            json_body={"prompt": "Add an accessible semantic feature preview page", "target_slot": "home"},
+        )
+        assert st_safe_plan == 200, f"safe stack/plan failed ({st_safe_plan}): {safe_plan_raw}"
+        safe_plan_json = json.loads(safe_plan_raw)
+        assert safe_plan_json["severity"] == "Safe" and safe_plan_json["apply_eligible"] is True, f"safe_plan_json failed: {safe_plan_json}"
+
+        # Valid subscription prompt -> includes paired .up.sql/.down.sql (DROP TABLE -> High-Risk acknowledgement required)
+        st_plan, _, plan_raw = http_request(
+            f"{groxy_url}/api/grex/stack/plan",
+            method="POST",
+            headers={"X-CSRF-Token": groxy_csrf},
+            json_body={"prompt": "Add recurring membership plans and semantic subscriber portal", "target_slot": "home"},
+        )
+        assert st_plan == 200, f"stack/plan failed ({st_plan}): {plan_raw}"
+        plan_json = json.loads(plan_raw)
+        assert plan_json["mcp_bridge_connected"] is True
+        assert plan_json["apply_eligible"] is True, f"dry_run_report failed: {plan_json.get('dry_run_report')}"
+        assert plan_json["approval_token"].startswith("btok_m3_")
+        assert plan_json["dry_run_report"]["ok"] is True
+
+        # Tampered digest fails with 403
+        st_tamp, _, _ = http_request(
+            f"{groxy_url}/api/grex/build/apply",
+            method="POST",
+            headers={"X-CSRF-Token": groxy_csrf},
+            json_body={
+                "build_id": plan_json["build_id"],
+                "approval_token": plan_json["approval_token"],
+                "payload_sha256": "0" * 64,
+                "risk_acknowledged": True,
+            },
+        )
+        assert st_tamp == 403
+
+        # High-Risk without risk_acknowledged=true fails with 403
+        if plan_json.get("requires_risk_acknowledgement"):
+            st_noack, _, _ = http_request(
+                f"{groxy_url}/api/grex/build/apply",
+                method="POST",
+                headers={"X-CSRF-Token": groxy_csrf},
+                json_body={
+                    "build_id": plan_json["build_id"],
+                    "approval_token": plan_json["approval_token"],
+                    "payload_sha256": plan_json["payload_sha256"],
+                    "risk_acknowledged": False,
+                },
+            )
+            assert st_noack == 403
+
+        # Concurrent two-worker apply race -> exactly one 201 winner and one 409 loser
+        apply_payload = {
+            "build_id": plan_json["build_id"],
+            "approval_token": plan_json["approval_token"],
+            "payload_sha256": plan_json["payload_sha256"],
+            "risk_acknowledged": True,
+        }
+        with concurrent.futures.ThreadPoolExecutor(max_workers=2) as pool:
+            futs = [
+                pool.submit(
+                    http_request,
+                    f"{groxy_url}/api/grex/build/apply",
+                    method="POST",
+                    headers={"X-CSRF-Token": groxy_csrf},
+                    json_body=apply_payload,
+                )
+                for _ in range(2)
+            ]
+            race_results = [f.result() for f in futs]
+        race_statuses = sorted(r[0] for r in race_results)
+        assert race_statuses == [201, 409], f"Expected [201, 409] single-winner apply race, got {race_results}"
+        win_body = json.loads([r[2] for r in race_results if r[0] == 201][0])
+        build_snap_id = win_body["snapshot"]["snapshot_id"]
+        assert (m3b_site_tmp / "views" / "subscriptions_portal.grab.html").exists()
+
+        # SSE stream returns text/event-stream 0% -> 100%
+        st_sse, sse_hdrs, sse_body = http_request(f"{groxy_url}/api/grex/build/stream?build_id={plan_json['build_id']}")
+        assert st_sse == 200 and "text/event-stream" in sse_hdrs.get("content-type", "")
+        assert '"percent":"0"' in sse_body and '"percent":"100"' in sse_body and "event: complete" in sse_body
+
+        # Offline PNG brand palette extraction -> tokens.css behind SHA-256 snapshot -> restore
+        import struct, zlib
+        def make_png_b64():
+            w, h = 8, 8
+            raw_rows = b"".join(b"\x00" + (b"\x04\x78\x57\xff" * 4 + b"\xf8\xfa\xfc\xff" * 4) for _ in range(h))
+            def chunk(tag, data):
+                return struct.pack(">I", len(data)) + tag + data + struct.pack(">I", zlib.crc32(tag + data) & 0xFFFFFFFF)
+            ihdr = struct.pack(">IIBBBBB", w, h, 8, 6, 0, 0, 0)
+            idat = zlib.compress(raw_rows)
+            png_bytes = b"\x89PNG\r\n\x1a\n" + chunk(b"IHDR", ihdr) + chunk(b"IDAT", idat) + chunk(b"IEND", b"")
+            import base64
+            return base64.b64encode(png_bytes).decode("ascii")
+
+        st_pal, _, pal_raw = http_request(
+            f"{groxy_url}/api/grex/brand/extract-palette",
+            method="POST",
+            headers={"X-CSRF-Token": groxy_csrf},
+            json_body={"image_base64": make_png_b64(), "target_aaa": True, "write": True, "target": "public/grex/tokens.css"},
+        )
+        assert st_pal == 200, f"extract-palette failed ({st_pal}): {pal_raw}"
+        pal_json = json.loads(pal_raw)
+        assert pal_json["written"] is True and pal_json["palette"]["all_aa_pass"] is True
+        pal_snap_id = pal_json["snapshot"]["snapshot_id"]
+        assert (m3b_site_tmp / "public" / "grex" / "tokens.css").exists()
+
+        # Restore palette snapshot & build snapshot
+        st_pr, _, pr_raw = http_request(
+            f"{groxy_url}/api/grex/snapshots/restore",
+            method="POST",
+            headers={"X-CSRF-Token": groxy_csrf},
+            json_body={"snapshot_id": pal_snap_id},
+        )
+        assert st_pr == 200 and json.loads(pr_raw)["restored"] is True
+        assert not (m3b_site_tmp / "public" / "grex" / "tokens.css").exists()
+
+        st_br, _, br_raw = http_request(
+            f"{groxy_url}/api/grex/snapshots/{build_snap_id}/restore",
+            method="POST",
+            headers={"X-CSRF-Token": groxy_csrf},
+            json_body={},
+        )
+        assert st_br == 200 and json.loads(br_raw)["restored"] is True and json.loads(br_raw)["post_check_ok"] is True
+        assert not (m3b_site_tmp / "views" / "subscriptions_portal.grab.html").exists()
+
         for log_fh in log_files:
             log_fh.flush()
             log_bytes = Path(log_fh.name).read_bytes()
@@ -3605,6 +3796,12 @@ def gate_3b_live_cross_layer(grab_bin: str):
             assert b"gsc-secret-refresh-token-e2e" not in log_bytes, f"GSC refresh token leaked into service log {Path(log_fh.name).name}"
         print("  [PASS] Gate 3B complete (live GrabLab CMS + Grex Theme Builder + Grex AI v1.8.0 Knowledge Vault, Research, GSC & Bestseller Radar).")
     finally:
+        if mcp_bridge is not None:
+            b_srv, b_thr, b_prx = mcp_bridge
+            b_srv.shutdown()
+            b_srv.server_close()
+            b_thr.join(timeout=2)
+            b_prx.close()
         for p in reversed(procs):
             terminate_process(p)
         desk_server.shutdown()

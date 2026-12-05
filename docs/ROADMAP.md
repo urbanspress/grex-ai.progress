@@ -175,6 +175,29 @@ Scope:
 
 ---
 
+## `v1.10.0` — Next-Gen Milestone 3: System-Aware Stack Diagnostician, Blast-Radius Warnings & Safe Live Builder
+
+**Status:** Draft — Specification in Review ([`NEXTGEN-ECOSYSTEM-SPEC-001.md`](../../grab.progress/specifications/NEXTGEN-ECOSYSTEM-SPEC-001.md), `ADR-029c`; Backwards-Compatible `MINOR` preserving `v1.x` paths ahead of `v2.0.0`)
+
+Scope:
+- **Read-Only Multi-Layer Stack Analyzer ("Ask Your Stack", `POST /api/grex/stack/ask`):** Queries the 4-layer stack graph (`.grab` routes/capabilities, PostgreSQL 18 schema/columns, GrabLab content types/redirects/Query Loops, and Grex Builder tokens/components) via `grab_inspect_stack` with zero writes.
+- **Mandatory Plain-English Blast-Radius & Feature-Loss Warning Report:** Every AI build proposal (`POST /api/grex/build/propose`) outputs impacted files, routes, tables, Query Loops, components, `slug_history` redirects, feature-loss warnings, and rollback scope bound into canonical `payload_sha256` and single-use `btok_m3_<hex>` (`403`/`409`).
+- **Sandboxed Dry-Run, `0% -> 100%` Build Stream & Prompt-to-Full-Stack:** Verifies candidate diffs in isolated `os.MkdirTemp` sandboxes (`grab check` + `go test` + DOM `divCount === 0` / zero inline `style=""` / WCAG AA + `.up.sql`/`.down.sql` reversibility), streams `0% -> 100%` SSE progress with `createElementNS` radial rings, and synthesizes coordinated PostgreSQL 18 + `.grab` + `.grab.html` + CSS builds.
+- **Screenshot-to-`tokens.css` Brand Palette Extractor & One-Click `SHA-256` + `.down.sql` Restore:** Offline `golang.org/x/image` palette extraction auto-repaired to WCAG AA/AAA, plus digest-verified pre-mutation snapshot bundles and one-click `POST /api/grex/snapshots/{snapshot_id}/restore`.
+
+---
+
+## `v1.11.0` — Next-Gen Milestone 4: Scheduled Site Audits, `0–100` Health Meter & Continuous `grex_site_memory`
+
+**Status:** Draft — Specification in Review ([`NEXTGEN-ECOSYSTEM-SPEC-001.md`](../../grab.progress/specifications/NEXTGEN-ECOSYSTEM-SPEC-001.md), `ADR-029d`; Backwards-Compatible `MINOR`)
+
+Scope:
+- **Pure-Go Background Audit Scheduler (`CGO_ENABLED=0`):** PostgreSQL 18 leased job execution with `int64` fencing tokens supporting `daily`, `weekly`, `on_publish_debounced`, and manual audit triggers with zero multi-worker duplicate runs.
+- **Deterministic `0–100` Health & Readiness Scorecard (`int64` Exact Math):** Evaluates 6 weighted pillars (HTML5 semantic purity `20`, WCAG AA/AAA `20`, DB/money integrity `15`, security posture `15`, Core Web Vitals/assets `15`, SEO & brand completeness `15`) and posts actionable findings to GrabLab's Messages/Notifications panel.
+- **Continuous Brand Memory (`grex_site_memory`) & One-Click "Preview & Fix":** Indexes brand tone, forbidden terms, visual rules, content pillars, and operator preferences in PostgreSQL 18 with secret redaction and admin edit/pin/delete controls, and routes any fixable finding straight through Milestone 3's Blast-Radius + Sandbox + `SHA-256`/`.down.sql` safety pipeline.
+
+---
+
 ## `v2.0.0` — Coordinated `Tier 3` Lexical Path Rename & Breaking Cleanup
 
 **Status:** Planned — Major Breaking Release (requires explicit project-owner approval per `ADR-027c`; deferred from `v1.x` to preserve 100% backwards compatibility)

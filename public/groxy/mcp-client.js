@@ -82,6 +82,54 @@ export const GRAB_CLI_MCP_TOOLS = Object.freeze([
       properties: { kind: { type: "string" }, target: { type: "string" } },
     },
   },
+  {
+    name: "grab_inspect_stack",
+    description: "Strictly read-only 4-layer stack inspection, capability diagnosis, and plain-English blast-radius analysis",
+    readOnly: true,
+    inputSchema: {
+      type: "object",
+      properties: {
+        question: { type: "string" },
+        proposed_files: { type: "array" },
+      },
+    },
+  },
+  {
+    name: "grab_dry_run_verify",
+    description: "Run isolated os.MkdirTemp sandbox verification (grab check, grab format, DOM/WCAG, .down.sql, go test) or manage SHA-256 snapshots (mutations require --allow-write)",
+    readOnly: false,
+    inputSchema: {
+      type: "object",
+      properties: {
+        action: { type: "string", enum: ["verify", "apply_with_snapshot", "snapshot_list", "snapshot_restore"] },
+        proposed_files: { type: "array" },
+        check_format_parity: { type: "boolean" },
+        run_go_test: { type: "boolean" },
+        skip_dom_check: { type: "boolean" },
+        summary: { type: "string" },
+        down_sql: { type: "string" },
+        up_sql: { type: "string" },
+        sqlite_db_path: { type: "string" },
+        snapshot_id: { type: "string" },
+        force_overwrite_human_edits: { type: "boolean" },
+      },
+    },
+  },
+  {
+    name: "grab_extract_palette",
+    description: "Decode PNG, JPEG, or WebP screenshots offline via golang.org/x/image and emit WCAG AA/AAA tokens.css (writing requires --allow-write)",
+    readOnly: false,
+    inputSchema: {
+      type: "object",
+      properties: {
+        image_path: { type: "string" },
+        image_base64: { type: "string" },
+        target_aaa: { type: "boolean" },
+        write: { type: "boolean" },
+        target: { type: "string" },
+      },
+    },
+  },
 ]);
 
 export const GRABLAB_MCP_TOOL_NAMES = Object.freeze([
@@ -269,7 +317,7 @@ export function buildGrabMcpRpcRequest(toolName, args = {}, options = {}) {
   const safeArgs = args && typeof args === "object" ? { ...args } : {};
   const allowWrite = Boolean(options.allowWrite);
 
-  for (const pathKey of ["file", "target"]) {
+  for (const pathKey of ["file", "target", "image_path", "sqlite_db_path"]) {
     if (typeof safeArgs[pathKey] === "string" && isBlockedWorkspacePath(safeArgs[pathKey])) {
       throw new GroxyMcpError(
         `GRAB-E401: Access to sensitive or out-of-workspace path "${safeArgs[pathKey]}" denied.`,
@@ -277,8 +325,26 @@ export function buildGrabMcpRpcRequest(toolName, args = {}, options = {}) {
       );
     }
   }
+  if (Array.isArray(safeArgs.proposed_files)) {
+    for (const pf of safeArgs.proposed_files) {
+      if (pf && typeof pf.rel_path === "string" && isBlockedWorkspacePath(pf.rel_path)) {
+        throw new GroxyMcpError(
+          `GRAB-E401: Access to sensitive or out-of-workspace path "${pf.rel_path}" denied.`,
+          { code: "GRAB-E401", status: 403 }
+        );
+      }
+    }
+  }
 
-  if (!allowWrite && (!tool.readOnly || safeArgs.write === true)) {
+  let isReadOnlyCall = tool.readOnly && safeArgs.write !== true;
+  if (toolName === "grab_dry_run_verify") {
+    const act = String(safeArgs.action || "verify").trim().toLowerCase();
+    isReadOnlyCall = act === "verify" || act === "snapshot_list";
+  } else if (toolName === "grab_extract_palette") {
+    isReadOnlyCall = safeArgs.write !== true;
+  }
+
+  if (!allowWrite && !isReadOnlyCall) {
     throw new GroxyMcpError(
       `GRAB-E401: Write operation via "${toolName}" requires explicit --allow-write opt-in.`,
       { code: "GRAB-E401", status: 403 }
@@ -313,13 +379,14 @@ export function buildGrabMcpRpcRequest(toolName, args = {}, options = {}) {
 export function createGroxyMcpClient(config = {}) {
   const cmsBaseUrl = String(config.cmsBaseUrl || "").replace(/\/+$/, "");
   const builderBaseUrl = String(config.builderBaseUrl || "").replace(/\/+$/, "");
+  const grabMcpBridgeUrl = String(config.grabMcpBridgeUrl || "").replace(/\/+$/, "");
   let bearerToken = String(config.bearerToken || "");
   let csrfToken = String(config.csrfToken || "");
   const cookieHeader = String(config.cookieHeader || "");
   const fetchFn = config.fetchImpl || globalThis.fetch;
 
   const derivedAllowNet = new Set(Array.isArray(config.allowNet) ? config.allowNet : []);
-  for (const base of [cmsBaseUrl, builderBaseUrl]) {
+  for (const base of [cmsBaseUrl, builderBaseUrl, grabMcpBridgeUrl]) {
     if (base) {
       try {
         const u = new URL(base);
@@ -620,9 +687,60 @@ export function createGroxyMcpClient(config = {}) {
       return data?.revisions || [];
     },
 
-    // --- Core GRAB v1.1.0 CLI MCP Descriptor ---
+    // --- Core GRAB CLI MCP Bridge Methods (Milestone 3A/3B) ---
     getGrabCliMcpCapabilities() {
       return [...GRAB_CLI_MCP_TOOLS];
+    },
+
+    async callGrabCliTool(toolName, args = {}, options = {}) {
+      const base = requireBase(grabMcpBridgeUrl, "GRAB MCP Bridge");
+      const rpcPayload = buildGrabMcpRpcRequest(toolName, args, {
+        id: rpcSeq++,
+        allowWrite: Boolean(options.allowWrite),
+      });
+      const { data } = await requestJson(`${base}/mcp`, {
+        method: "POST",
+        body: rpcPayload,
+      });
+      if (data?.error) {
+        throw new GroxyMcpError(data.error.message || "GRAB MCP JSON-RPC error", {
+          code: "GRAB_MCP_RPC_ERROR",
+          mcpCode: data.error.code,
+          status: data.error.code === -32602 ? 422 : 400,
+          payload: data.error,
+        });
+      }
+      const res = data?.result;
+      const firstText = res?.content?.[0]?.text;
+      let parsed = res;
+      if (typeof firstText === "string") {
+        try {
+          parsed = JSON.parse(firstText);
+        } catch {
+          parsed = { rawText: firstText };
+        }
+      }
+      if (res?.isError) {
+        const msg = parsed?.error?.message || parsed?.error || "GRAB MCP tool failed";
+        throw new GroxyMcpError(String(msg), {
+          code: parsed?.error?.code || "GRAB_MCP_TOOL_ERROR",
+          status: 422,
+          payload: parsed,
+        });
+      }
+      return parsed;
+    },
+
+    async inspectStack(args = {}) {
+      return this.callGrabCliTool("grab_inspect_stack", args, { allowWrite: false });
+    },
+
+    async dryRunVerify(args = {}, options = {}) {
+      return this.callGrabCliTool("grab_dry_run_verify", args, options);
+    },
+
+    async extractPalette(args = {}, options = {}) {
+      return this.callGrabCliTool("grab_extract_palette", args, options);
     },
   };
 }

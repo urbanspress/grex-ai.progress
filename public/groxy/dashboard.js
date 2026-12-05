@@ -43,6 +43,7 @@ import { mountDbConsultant } from "./db-consultant.js";
 import { mountSectionCopilotStudio } from "./section-copilot.js";
 import { mountAuthorStudio } from "./author-studio.js";
 import { mountResearchRadarStudio } from "./research-radar.js";
+import { mountStackBuilderStudio } from "./stack-builder.js";
 
 export const SAMPLE_AUDIT_PRESETS = Object.freeze({
   clean: {
@@ -2299,6 +2300,7 @@ export function mountGroxyDashboard(options = {}) {
   const sectionCopilotStudio = mountSectionCopilotStudio({ root, document: doc, csrfToken, fetchFn });
   const authorStudio = mountAuthorStudio({ root, document: doc, csrfToken, fetchFn });
   const researchRadarStudio = mountResearchRadarStudio({ root, document: doc, csrfToken, fetchFn });
+  const stackBuilderStudio = mountStackBuilderStudio({ root, document: doc, csrfToken, fetchFn });
 
   return {
     auditDomSafety() {
@@ -2358,6 +2360,8 @@ export function mountGroxyDashboard(options = {}) {
     getAuthorStudio() { return authorStudio; },
     getResearchRadarState() { return researchRadarStudio.getStaged(); },
     getResearchRadarStudio() { return researchRadarStudio; },
+    getStackBuilderState() { return stackBuilderStudio.getState(); },
+    getStackBuilderStudio() { return stackBuilderStudio; },
     runAudit: executeAudit,
     triggerPrePublishReview,
     triggerBoost,
@@ -2394,6 +2398,7 @@ export function mountGroxyDashboard(options = {}) {
       sectionCopilotStudio.dispose();
       authorStudio.dispose();
       researchRadarStudio.dispose();
+      stackBuilderStudio.dispose();
     },
   };
 }

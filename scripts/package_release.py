@@ -98,10 +98,18 @@ def collect_release_files():
         "public/groxy/research-radar.js",
         "tests/unit_research_radar.test.js",
     }
+    new_m3b_modules = {
+        "assets/icons.js",
+        "public/groxy/icons.js",
+        "assets/stack-builder.js",
+        "public/groxy/stack-builder.js",
+        "scripts/grab_mcp_http_bridge.py",
+        "tests/unit_stack_builder.test.js",
+    }
 
     for fname in include_files:
         p = REPO_ROOT / fname
-        if p.exists() and p.is_file() and (fname in tracked or fname in new_v140_modules or fname in new_v150_modules or fname in new_v160_modules or fname in new_v170_modules or fname in new_v180_modules):
+        if p.exists() and p.is_file() and (fname in tracked or fname in new_v140_modules or fname in new_v150_modules or fname in new_v160_modules or fname in new_v170_modules or fname in new_v180_modules or fname in new_m3b_modules):
             files.append(p)
 
     for dname in include_dirs:
@@ -113,7 +121,7 @@ def collect_release_files():
             if (
                 item.is_file()
                 and "__pycache__" not in item.parts
-                and (rel in tracked or rel in new_v120_modules or rel in new_v130_modules or rel in new_v140_modules or rel in new_v150_modules or rel in new_v160_modules or rel in new_v170_modules or rel in new_v180_modules)
+                and (rel in tracked or rel in new_v120_modules or rel in new_v130_modules or rel in new_v140_modules or rel in new_v150_modules or rel in new_v160_modules or rel in new_v170_modules or rel in new_v180_modules or rel in new_m3b_modules)
             ):
                 files.append(item)
 

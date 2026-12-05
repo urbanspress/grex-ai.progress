@@ -648,3 +648,85 @@ main#groxy-inspector-root {
   opacity: 0.72;
 }
 
+/* Milestone 3B: Ask Your Stack, Blast-Radius Gate, 0%-100% SSE Progress Ring & Snapshot Restore */
+.grex-stack-studio {
+  color: var(--groxy-text);
+  background: var(--groxy-surface);
+  border: 1px solid var(--groxy-border);
+}
+.grex-heading-icon {
+  display: flex;
+  align-items: center;
+  gap: 0.45rem;
+}
+.grex-icon {
+  flex: 0 0 auto;
+  vertical-align: middle;
+}
+.grex-blast-card {
+  background: var(--groxy-bg);
+  border: 1px solid var(--groxy-border);
+  border-radius: 8px;
+  padding: 1rem;
+  display: grid;
+  gap: 0.65rem;
+}
+.grex-severity-safe {
+  background: var(--groxy-pass-bg);
+  color: var(--groxy-pass);
+}
+.grex-severity-caution {
+  background: var(--groxy-warn-bg);
+  color: var(--groxy-warn);
+}
+.grex-severity-high-risk,
+.grex-severity-blocked {
+  background: var(--groxy-danger-bg);
+  color: var(--groxy-danger);
+}
+.grex-ring-wrap {
+  margin: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.6rem;
+}
+.grex-progress-ring {
+  display: block;
+}
+.grex-ring-track {
+  stroke: var(--groxy-border);
+}
+.grex-ring-fill {
+  stroke: var(--groxy-primary);
+  transition: stroke-dashoffset 220ms ease;
+}
+.grex-ring-text {
+  fill: var(--groxy-text);
+  font-size: 1.35rem;
+  font-weight: 800;
+}
+.grex-stage-list,
+.grex-snapshot-list {
+  margin: 0;
+  padding-left: 1.25rem;
+  display: grid;
+  gap: 0.4rem;
+}
+.grex-stage-done {
+  color: var(--groxy-pass);
+  font-weight: 600;
+}
+.grex-stage-active {
+  color: var(--groxy-primary);
+  font-weight: 700;
+}
+.grex-stage-pending {
+  color: var(--groxy-muted);
+}
+.grex-stack-studio button:disabled {
+  cursor: not-allowed;
+  opacity: 0.65;
+}
+
+

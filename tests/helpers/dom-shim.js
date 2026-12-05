@@ -265,6 +265,12 @@ export class DomDocument {
     return new DomElement(tagName, this);
   }
 
+  createElementNS(namespaceURI, tagName) {
+    const el = new DomElement(tagName, this);
+    el.namespaceURI = String(namespaceURI || "");
+    return el;
+  }
+
   createTextNode(text) {
     return new DomTextNode(text, this);
   }
@@ -342,7 +348,11 @@ export function auditDom(root, doc = root?.ownerDocument) {
   const allElements = [root, ...root._collectDescendants([])];
   const unsafeUrls = [];
   const inlineHandlers = [];
+  let inlineStyleCount = 0;
   for (const el of allElements) {
+    if (el.hasAttribute("style")) {
+      inlineStyleCount += 1;
+    }
     for (const [attr, val] of el.attributes.entries()) {
       if (attr.startsWith("on")) {
         inlineHandlers.push(`${el.tagName}[${attr}]`);
@@ -364,6 +374,7 @@ export function auditDom(root, doc = root?.ownerDocument) {
     unlabeledControls,
     missingAltImages,
     scriptElements: root.querySelectorAll("script").length,
+    inlineStyleCount,
     unsafeUrls,
     inlineHandlers,
   };

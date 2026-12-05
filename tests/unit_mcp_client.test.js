@@ -184,3 +184,61 @@ test("createGroxyMcpClient handles GrabLab CMS JSON-RPC, safety draft-only gatin
     (err) => err instanceof GroxyMcpError && err.status === 422 && err.mcpCode === -32602
   );
 });
+
+test("Milestone 3A/3B GRAB CLI MCP tools enforce GRAB-E401 confinement, read-only defaults, and JSON-RPC round-trips", async () => {
+  const inspectReq = buildGrabMcpRpcRequest("grab_inspect_stack", { question: "Is my system built for subscription handling?" });
+  assert.equal(inspectReq.params.name, "grab_inspect_stack");
+
+  const dryVerifyReq = buildGrabMcpRpcRequest("grab_dry_run_verify", {
+    action: "verify",
+    proposed_files: [{ rel_path: "views/sub.grab.html", action: "create", content: "<main><h1>Sub</h1></main>" }],
+  });
+  assert.equal(dryVerifyReq.params.name, "grab_dry_run_verify");
+
+  assert.throws(
+    () => buildGrabMcpRpcRequest("grab_dry_run_verify", { action: "apply_with_snapshot", proposed_files: [] }),
+    (err) => err instanceof GroxyMcpError && err.code === "GRAB-E401"
+  );
+  assert.throws(
+    () => buildGrabMcpRpcRequest("grab_extract_palette", { image_path: "brand.png", write: true }),
+    (err) => err instanceof GroxyMcpError && err.code === "GRAB-E401"
+  );
+  assert.throws(
+    () => buildGrabMcpRpcRequest("grab_extract_palette", { image_path: "../.env" }),
+    (err) => err instanceof GroxyMcpError && err.code === "GRAB-E401"
+  );
+  assert.throws(
+    () => buildGrabMcpRpcRequest("grab_inspect_stack", { proposed_files: [{ rel_path: ".ssh/id_rsa", action: "create" }] }),
+    (err) => err instanceof GroxyMcpError && err.code === "GRAB-E401"
+  );
+
+  const client = createGroxyMcpClient({
+    grabMcpBridgeUrl: "http://127.0.0.1:4999",
+    allowNet: ["127.0.0.1:4999"],
+    fetchImpl: async (_url, init) => {
+      const body = JSON.parse(init.body);
+      const tool = body.params.name;
+      const payload = tool === "grab_inspect_stack"
+        ? { read_only: true, question_answer: { domain: "subscriptions", verdict: "Not Built" } }
+        : tool === "grab_dry_run_verify"
+          ? { ok: true, apply_eligible: true }
+          : { written: false, palette: { all_aa_pass: true } };
+      return new Response(
+        JSON.stringify({ jsonrpc: "2.0", id: body.id, result: { content: [{ type: "text", text: JSON.stringify(payload) }], isError: false } }),
+        { status: 200, headers: { "Content-Type": "application/json" } }
+      );
+    },
+  });
+
+  const caps = client.getGrabCliMcpCapabilities().map((t) => t.name);
+  assert.ok(caps.includes("grab_inspect_stack"));
+  assert.ok(caps.includes("grab_dry_run_verify"));
+  assert.ok(caps.includes("grab_extract_palette"));
+
+  const stackOut = await client.inspectStack({ question: "Is my system built for subscription handling?" });
+  assert.equal(stackOut.question_answer.domain, "subscriptions");
+  const dryOut = await client.dryRunVerify({ action: "verify", proposed_files: [] });
+  assert.equal(dryOut.apply_eligible, true);
+  const palOut = await client.extractPalette({ image_base64: "iVBORw0KGgo=" });
+  assert.equal(palOut.palette.all_aa_pass, true);
+});

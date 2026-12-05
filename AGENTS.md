@@ -56,6 +56,15 @@
 | **Autonomous Design, Content & SEO Agent** | `urbanspress/groxy-ai` | `>= v0.1.0` | `Yes` / `No` | `No` |
 ````
 
+### Permanent `VIBE-RUN-SUMMARY-XXX.pdf` Standard
+Every `VIBE-RUN-SUMMARY-XXX.pdf` generated inside this repository (`grab report pdf --dir C:\Development\grex-ai.progress --strict-standard` / `internal/runreport`) MUST contain all three structured sections below:
+1. **`Technical Changes & Verification Gates`:** Files added or modified plus exact `grab check`, `grab format`, DOM/WCAG, and automated test suites passed.
+2. **`What This Means for Users & Everyday Examples`:**
+   - Opens with a plain-English headline summarizing the milestone's real-world leap.
+   - Includes **`What Changed:`** and **`Real-World User Example:`** subsections in clear, non-technical language beneath the technical changes so any founder or user immediately sees how the storefront/app experience improved.
+3. **`Ecosystem Layer Impact & Upgrade Guide`:**
+   - Clearly states which neighboring ecosystem layers (`GRAB`, `Grex JS`, `GrabLab CMS`, `Grex Theme Builder`, `Grex AI`, `DataGrab`) benefit from or are affected by the changes, how they interact, and whether users need to upgrade a neighboring layer version.
+
 ### Mandatory Milestone Snapshot Rule
 - **Ecosystem Snapshot Sync:** At the end of every milestone (before closing the milestone or pushing release promotions), every agent MUST run:
   ```powershell

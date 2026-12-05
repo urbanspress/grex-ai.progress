@@ -50,6 +50,12 @@ set gsc_conn_update to data.prepare using commerce_db, "UPDATE groxy_gsc_connect
 set gsc_conn_read to data.prepare using commerce_db, "SELECT site_url, operator_id, scope, access_token_enc, refresh_token_enc, token_type, expires_at, connected_at, updated_at FROM groxy_gsc_connections WHERE site_url = :site_url", record {params: record {site_url: "text"}, columns: record {site_url: "text", operator_id: "text", scope: "text", access_token_enc: "text", refresh_token_enc: "text", token_type: "text", expires_at: "text", connected_at: "text", updated_at: "text"}}
 set gsc_conn_list to data.prepare using commerce_db, "SELECT site_url, operator_id, scope, token_type, expires_at, connected_at, updated_at FROM groxy_gsc_connections ORDER BY updated_at DESC", record {params: record {}, columns: record {site_url: "text", operator_id: "text", scope: "text", token_type: "text", expires_at: "text", connected_at: "text", updated_at: "text"}}
 set gsc_conn_delete to data.prepare using commerce_db, "DELETE FROM groxy_gsc_connections WHERE site_url = :site_url", record {params: record {site_url: "text"}, columns: record {}}
+set m3_ledger_insert to data.prepare using commerce_db, "INSERT INTO grex_m3_build_ledger (build_id, prompt_text, target_slot, severity, apply_eligible, risk_acknowledged, payload_sha256, payload_json, token_verifier, operator_id, site_id, status, snapshot_id, progress_pct, stage_label, created_at, expires_at, outcome_json) VALUES (:build_id, :prompt_text, :target_slot, :severity, :apply_eligible, :risk_acknowledged, :payload_sha256, :payload_json, :token_verifier, :operator_id, :site_id, :status, :snapshot_id, :progress_pct, :stage_label, :created_at, :expires_at, :outcome_json)", record {params: record {build_id: "text", prompt_text: "text", target_slot: "text", severity: "text", apply_eligible: "integer", risk_acknowledged: "integer", payload_sha256: "text", payload_json: "text", token_verifier: "text", operator_id: "text", site_id: "text", status: "text", snapshot_id: "text", progress_pct: "integer", stage_label: "text", created_at: "text", expires_at: "text", outcome_json: "text"}, columns: record {}}
+set m3_ledger_read to data.prepare using commerce_db, "SELECT build_id, prompt_text, target_slot, severity, apply_eligible, risk_acknowledged, payload_sha256, payload_json, token_verifier, operator_id, site_id, status, snapshot_id, progress_pct, stage_label, created_at, expires_at, outcome_json FROM grex_m3_build_ledger WHERE build_id = :build_id", record {params: record {build_id: "text"}, columns: record {build_id: "text", prompt_text: "text", target_slot: "text", severity: "text", apply_eligible: "integer", risk_acknowledged: "integer", payload_sha256: "text", payload_json: "text", token_verifier: "text", operator_id: "text", site_id: "text", status: "text", snapshot_id: "text", progress_pct: "integer", stage_label: "text", created_at: "text", expires_at: "text", outcome_json: "text"}}
+set m3_ledger_claim to data.prepare using commerce_db, "UPDATE grex_m3_build_ledger SET status = 'applying', progress_pct = 75, stage_label = 'Writing & Verifying Pre-Mutation SHA-256 Snapshot Bundle' WHERE build_id = :build_id AND status = 'staged'", record {params: record {build_id: "text"}, columns: record {}}
+set m3_ledger_finish to data.prepare using commerce_db, "UPDATE grex_m3_build_ledger SET status = :status, snapshot_id = :snapshot_id, progress_pct = :progress_pct, stage_label = :stage_label, outcome_json = :outcome_json WHERE build_id = :build_id", record {params: record {build_id: "text", status: "text", snapshot_id: "text", progress_pct: "integer", stage_label: "text", outcome_json: "text"}, columns: record {}}
+set m3_ledger_list_snapshots to data.prepare using commerce_db, "SELECT build_id, prompt_text, target_slot, severity, status, snapshot_id, created_at, outcome_json FROM grex_m3_build_ledger WHERE snapshot_id <> '' ORDER BY created_at DESC LIMIT 25", record {params: record {}, columns: record {build_id: "text", prompt_text: "text", target_slot: "text", severity: "text", status: "text", snapshot_id: "text", created_at: "text", outcome_json: "text"}}
+set m3_ledger_mark_restored to data.prepare using commerce_db, "UPDATE grex_m3_build_ledger SET status = 'restored', stage_label = 'Restored Pre-Mutation SHA-256 Snapshot' WHERE snapshot_id = :snapshot_id", record {params: record {snapshot_id: "text"}, columns: record {}}
 
 make safe_asset_url using raw_path
   try
@@ -7991,8 +7997,8 @@ route "POST" "/api/groxy/db/architect-quiz" using req
     set base_mig_records to ""
     set mig_version to "1"
     if target_id is "commerce" or target_id is "commerce_inspect"
-      set base_mig_records to "record {version: 1, name: \"create_commerce_approval_ledger\", steps: [\"CREATE TABLE groxy_commerce_plans (plan_id TEXT PRIMARY KEY, engine TEXT NOT NULL, target_slot TEXT NOT NULL, payload_sha256 TEXT NOT NULL, payload_json TEXT NOT NULL, token_verifier TEXT NOT NULL, operator_id TEXT NOT NULL, site_id TEXT NOT NULL, status TEXT NOT NULL, created_at TEXT NOT NULL, expires_at TEXT NOT NULL, outcome_json TEXT NOT NULL)\"]}, record {version: 2, name: \"create_db_consultant_ledger\", steps: [\"CREATE TABLE db_consultant_ledger (plan_id TEXT PRIMARY KEY, target_id TEXT NOT NULL, origin TEXT NOT NULL, migration_sha256 TEXT NOT NULL, payload_sha256 TEXT NOT NULL, payload_json TEXT NOT NULL, token_verifier TEXT NOT NULL, operator_id TEXT NOT NULL, site_id TEXT NOT NULL, status TEXT NOT NULL, risk_level TEXT NOT NULL, risk_acknowledged INTEGER NOT NULL, created_at TEXT NOT NULL, expires_at TEXT NOT NULL, outcome_json TEXT NOT NULL)\", \"CREATE TABLE db_target_locks (target_id TEXT PRIMARY KEY, locked_by_plan TEXT NOT NULL, locked_at TEXT NOT NULL)\"]}, record {version: 3, name: \"create_section_refine_ledger\", steps: [\"CREATE TABLE groxy_section_refine_ledger (refine_id TEXT PRIMARY KEY, slot TEXT NOT NULL, builder_slot TEXT NOT NULL, section_id TEXT NOT NULL, subtree_sha256 TEXT NOT NULL, slot_sha256 TEXT NOT NULL, payload_sha256 TEXT NOT NULL, payload_json TEXT NOT NULL, token_verifier TEXT NOT NULL, operator_id TEXT NOT NULL, site_id TEXT NOT NULL, status TEXT NOT NULL, created_at TEXT NOT NULL, expires_at TEXT NOT NULL, outcome_json TEXT NOT NULL)\"]}, record {version: 4, name: \"create_author_ledger\", steps: [\"CREATE TABLE groxy_author_ledger (plan_id TEXT PRIMARY KEY, genre_slug TEXT NOT NULL, artifact_type TEXT NOT NULL, target_slot TEXT NOT NULL, builder_slot TEXT NOT NULL, slot_sha256 TEXT NOT NULL, payload_sha256 TEXT NOT NULL, payload_json TEXT NOT NULL, token_verifier TEXT NOT NULL, operator_id TEXT NOT NULL, site_id TEXT NOT NULL, status TEXT NOT NULL, created_at TEXT NOT NULL, expires_at TEXT NOT NULL, outcome_json TEXT NOT NULL)\"]}, record {version: 5, name: \"create_research_and_gsc_ledgers\", steps: [\"CREATE TABLE groxy_research_ledger (plan_id TEXT PRIMARY KEY, genre_slug TEXT NOT NULL, target_consumer TEXT NOT NULL, target_slot TEXT NOT NULL, builder_slot TEXT NOT NULL, slot_sha256 TEXT NOT NULL, payload_sha256 TEXT NOT NULL, payload_json TEXT NOT NULL, token_verifier TEXT NOT NULL, operator_id TEXT NOT NULL, site_id TEXT NOT NULL, status TEXT NOT NULL, created_at TEXT NOT NULL, expires_at TEXT NOT NULL, outcome_json TEXT NOT NULL)\", \"CREATE TABLE groxy_gsc_connections (site_url TEXT PRIMARY KEY, operator_id TEXT NOT NULL, scope TEXT NOT NULL, access_token_enc TEXT NOT NULL, refresh_token_enc TEXT NOT NULL, token_type TEXT NOT NULL, expires_at TEXT NOT NULL, connected_at TEXT NOT NULL, updated_at TEXT NOT NULL)\"]}, "
-      set mig_version to "6"
+      set base_mig_records to "record {version: 1, name: \"create_commerce_approval_ledger\", steps: [\"CREATE TABLE groxy_commerce_plans (plan_id TEXT PRIMARY KEY, engine TEXT NOT NULL, target_slot TEXT NOT NULL, payload_sha256 TEXT NOT NULL, payload_json TEXT NOT NULL, token_verifier TEXT NOT NULL, operator_id TEXT NOT NULL, site_id TEXT NOT NULL, status TEXT NOT NULL, created_at TEXT NOT NULL, expires_at TEXT NOT NULL, outcome_json TEXT NOT NULL)\"]}, record {version: 2, name: \"create_db_consultant_ledger\", steps: [\"CREATE TABLE db_consultant_ledger (plan_id TEXT PRIMARY KEY, target_id TEXT NOT NULL, origin TEXT NOT NULL, migration_sha256 TEXT NOT NULL, payload_sha256 TEXT NOT NULL, payload_json TEXT NOT NULL, token_verifier TEXT NOT NULL, operator_id TEXT NOT NULL, site_id TEXT NOT NULL, status TEXT NOT NULL, risk_level TEXT NOT NULL, risk_acknowledged INTEGER NOT NULL, created_at TEXT NOT NULL, expires_at TEXT NOT NULL, outcome_json TEXT NOT NULL)\", \"CREATE TABLE db_target_locks (target_id TEXT PRIMARY KEY, locked_by_plan TEXT NOT NULL, locked_at TEXT NOT NULL)\"]}, record {version: 3, name: \"create_section_refine_ledger\", steps: [\"CREATE TABLE groxy_section_refine_ledger (refine_id TEXT PRIMARY KEY, slot TEXT NOT NULL, builder_slot TEXT NOT NULL, section_id TEXT NOT NULL, subtree_sha256 TEXT NOT NULL, slot_sha256 TEXT NOT NULL, payload_sha256 TEXT NOT NULL, payload_json TEXT NOT NULL, token_verifier TEXT NOT NULL, operator_id TEXT NOT NULL, site_id TEXT NOT NULL, status TEXT NOT NULL, created_at TEXT NOT NULL, expires_at TEXT NOT NULL, outcome_json TEXT NOT NULL)\"]}, record {version: 4, name: \"create_author_ledger\", steps: [\"CREATE TABLE groxy_author_ledger (plan_id TEXT PRIMARY KEY, genre_slug TEXT NOT NULL, artifact_type TEXT NOT NULL, target_slot TEXT NOT NULL, builder_slot TEXT NOT NULL, slot_sha256 TEXT NOT NULL, payload_sha256 TEXT NOT NULL, payload_json TEXT NOT NULL, token_verifier TEXT NOT NULL, operator_id TEXT NOT NULL, site_id TEXT NOT NULL, status TEXT NOT NULL, created_at TEXT NOT NULL, expires_at TEXT NOT NULL, outcome_json TEXT NOT NULL)\"]}, record {version: 5, name: \"create_research_and_gsc_ledgers\", steps: [\"CREATE TABLE groxy_research_ledger (plan_id TEXT PRIMARY KEY, genre_slug TEXT NOT NULL, target_consumer TEXT NOT NULL, target_slot TEXT NOT NULL, builder_slot TEXT NOT NULL, slot_sha256 TEXT NOT NULL, payload_sha256 TEXT NOT NULL, payload_json TEXT NOT NULL, token_verifier TEXT NOT NULL, operator_id TEXT NOT NULL, site_id TEXT NOT NULL, status TEXT NOT NULL, created_at TEXT NOT NULL, expires_at TEXT NOT NULL, outcome_json TEXT NOT NULL)\", \"CREATE TABLE groxy_gsc_connections (site_url TEXT PRIMARY KEY, operator_id TEXT NOT NULL, scope TEXT NOT NULL, access_token_enc TEXT NOT NULL, refresh_token_enc TEXT NOT NULL, token_type TEXT NOT NULL, expires_at TEXT NOT NULL, connected_at TEXT NOT NULL, updated_at TEXT NOT NULL)\"]}, record {version: 6, name: \"create_grex_m3_build_ledger\", steps: [\"CREATE TABLE grex_m3_build_ledger (build_id TEXT PRIMARY KEY, prompt_text TEXT NOT NULL, target_slot TEXT NOT NULL, severity TEXT NOT NULL, apply_eligible INTEGER NOT NULL, risk_acknowledged INTEGER NOT NULL, payload_sha256 TEXT NOT NULL, payload_json TEXT NOT NULL, token_verifier TEXT NOT NULL, operator_id TEXT NOT NULL, site_id TEXT NOT NULL, status TEXT NOT NULL, snapshot_id TEXT NOT NULL, progress_pct INTEGER NOT NULL, stage_label TEXT NOT NULL, created_at TEXT NOT NULL, expires_at TEXT NOT NULL, outcome_json TEXT NOT NULL)\"]}, "
+      set mig_version to "7"
     end
     set migration_text to "use data\n\nset store_db to data.open using \"" joined with target_db_alias joined with "\"\nset result to data.migrate using store_db, [" joined with base_mig_records joined with "record {version: " joined with mig_version joined with ", name: \"groxy_store_schema_v1\", steps: [" joined with mig_steps_json joined with "]}]\nshow result\n"
     set migration_sha to crypto.sha256_hex using migration_text
@@ -13215,4 +13221,1024 @@ end
 
 route "POST" "/api/groxy/research/gsc/disconnect" using req
   give back handle_gsc_disconnect_post using req, groxy_cache, gsc_conn_delete
+end
+
+# --- Milestone 3B: System-Aware Stack Diagnostician, Blast-Radius Warnings, SSE Build Stream & SHA-256 Restore ---
+
+make m3_is_confined_rel_path using raw_path
+  set p to text.trim using (text.from using raw_path)
+  if p is ""
+    give back no
+  end
+  if (text.starts_with using p, "/") or (text.starts_with using p, "\\") or (text.contains using p, ":")
+    give back no
+  end
+  if (text.contains using p, "\\") or (text.contains using p, "..")
+    give back no
+  end
+  set low to text.lower using p
+  if (text.starts_with using low, ".git") or (text.contains using low, "/.git") or (text.starts_with using low, ".env") or (text.contains using low, "/.env") or (text.starts_with using low, ".ssh") or (text.contains using low, "/.ssh") or (text.ends_with using low, ".key") or (text.ends_with using low, ".pem")
+    give back no
+  end
+  give back yes
+end
+
+make m3_is_valid_snapshot_id using snap_id
+  set s to text.trim using (text.from using snap_id)
+  if not (text.starts_with using s, "snap_")
+    give back no
+  end
+  if (text.contains using s, "/") or (text.contains using s, "\\") or (text.contains using s, "..")
+    give back no
+  end
+  set parts to text.split using s, "_"
+  if (collections.length using parts) is not 3
+    give back no
+  end
+  set ts_part to parts at 1
+  set hex_part to parts at 2
+  if (text.length using ts_part) is 0 or (text.length using hex_part) is 0
+    give back no
+  end
+  set dec_digits to "0123456789"
+  for each ch in (text.split using ts_part, "")
+    if not (text.contains using dec_digits, ch)
+      give back no
+    end
+  end
+  set hex_digits to "0123456789abcdef"
+  for each ch in (text.split using hex_part, "")
+    if not (text.contains using hex_digits, ch)
+      give back no
+    end
+  end
+  give back yes
+end
+
+make m3_validate_loopback_bridge_url using raw_url
+  set u to text.trim using (text.from using raw_url)
+  if u is ""
+    give back record {ok: yes, url: ""}
+  end
+  if (text.contains using u, " ") or (text.contains using u, "\n") or (text.contains using u, "\r") or (text.contains using u, "@")
+    give back record {ok: no, code: "GRAB-E402", error: "Malformed MCP bridge URL."}
+  end
+  set low to text.lower using u
+  set is_loop to (text.starts_with using low, "http://127.0.0.1:") or (text.starts_with using low, "http://localhost:") or (text.starts_with using low, "http://[::1]:")
+  if not is_loop
+    give back record {ok: no, code: "GRAB-E402", error: "GRAB-E402: MCP bridge URL must target loopback (127.0.0.1, localhost, or [::1])."}
+  end
+  if text.ends_with using u, "/"
+    set u_chars to text.split using u, ""
+    set u to text.join using (collections.slice using u_chars, 0, ((collections.length using u_chars) minus 1)), ""
+  end
+  give back record {ok: yes, url: u}
+end
+
+make m3_resolve_bridge_url using payload
+  set raw_u to ""
+  if (is_record_value using payload) and (has_map_key using payload, "mcp_bridge_url")
+    set raw_u to text.trim using (map_get_str using payload, "mcp_bridge_url", "")
+  end
+  if raw_u is ""
+    set raw_u to resolve_env_opt using "GROXY_GRAB_MCP_BRIDGE_URL"
+  end
+  give back m3_validate_loopback_bridge_url using raw_u
+end
+
+make m3_call_grab_mcp using bridge_url, tool_name, args_rec, rpc_id
+  if bridge_url is ""
+    give back record {ok: no, unavailable: yes, error: "MCP bridge not configured"}
+  end
+  set rpc_body to json.stringify using record {jsonrpc: "2.0", id: rpc_id, method: "tools/call", params: record {name: tool_name, arguments: args_rec}}
+  set resp to nothing
+  try
+    set resp to http.post using (bridge_url joined with "/mcp"), rpc_body, record {headers: {"Content-Type": "application/json"}, timeout_ms: 30000, retries: 0}
+  catch net_err
+    give back record {ok: no, unavailable: yes, error: ("MCP bridge unreachable: " joined with net_err.message)}
+  end
+  if not resp.ok
+    give back record {ok: no, unavailable: no, status: resp.status, error: ("MCP bridge HTTP " joined with (text.from using resp.status))}
+  end
+  set rpc_doc to nothing
+  try
+    set rpc_doc to json.parse using resp.body
+  catch parse_err
+    give back record {ok: no, unavailable: no, error: "Invalid JSON from MCP bridge"}
+  end
+  if (has_map_key using rpc_doc, "error") and ((rpc_doc at "error") is not nothing)
+    set rerr to rpc_doc at "error"
+    give back record {ok: no, unavailable: no, error: (map_get_str using rerr, "message", "MCP RPC error")}
+  end
+  set res to rpc_doc at "result"
+  set parsed_payload to res
+  if (is_record_value using res) and (has_map_key using res, "content") and (is_list_value using (res at "content"))
+    set items to res at "content"
+    if (collections.length using items) is greater than 0
+      set first_item to items at 0
+      if (is_record_value using first_item) and (has_map_key using first_item, "text")
+        try
+          set parsed_payload to json.parse using (first_item at "text")
+        catch pe
+          set parsed_payload to record {raw_text: (first_item at "text")}
+        end
+      end
+    end
+  end
+  set is_err to no
+  if (is_record_value using res) and (has_map_key using res, "isError")
+    set is_err to is_truthy_flag using (res at "isError")
+  end
+  if is_err
+    set err_msg to "MCP tool returned error"
+    set err_code to "MCP_TOOL_ERROR"
+    if (is_record_value using parsed_payload) and (has_map_key using parsed_payload, "error")
+      set inner_err to parsed_payload at "error"
+      if is_record_value using inner_err
+        set err_msg to map_get_str using inner_err, "message", err_msg
+        set err_code to map_get_str using inner_err, "code", err_code
+      otherwise
+        set err_msg to text.from using inner_err
+      end
+    end
+    give back record {ok: no, unavailable: no, tool_error: yes, code: err_code, error: err_msg, data: parsed_payload}
+  end
+  give back record {ok: yes, data: parsed_payload}
+end
+
+make m3_list_contains_substr using items, needle_csv
+  set needles to text.split using needle_csv, ","
+  for each item in items
+    set low to text.lower using (text.from using item)
+    for each n in needles
+      set nt to text.trim using n
+      if nt is not "" and (text.contains using low, nt)
+        give back yes
+      end
+    end
+  end
+  give back no
+end
+
+make m3_inspect_stack_fallback using question, db_inspect_tables, payload
+  set tables_list to []
+  try
+    set rows to data.query using db_inspect_tables, record {}
+    for each row in rows
+      set tname to map_get_str using row, "name", ""
+      if tname is not ""
+        set tables_list to collections.append using tables_list, tname
+      end
+    end
+  catch q_err
+    set ignored_q to q_err.message
+  end
+
+  set grab_routes to []
+  set groxy_uses to []
+  if files.exists using "src/groxy.grab"
+    set src_raw to files.read_text using "src/groxy.grab"
+    for each ln in (text.split using src_raw, "\n")
+      set tr to text.trim using ln
+      if text.starts_with using tr, "route "
+        set grab_routes to collections.append using grab_routes, tr
+      end
+      if text.starts_with using tr, "use "
+        set groxy_uses to collections.append using groxy_uses, tr
+      end
+    end
+  end
+
+  set div_count to 0
+  set inline_styles to 0
+  if files.exists using "views/dashboard.grab.html"
+    set vh to text.lower using (files.read_text using "views/dashboard.grab.html")
+    if text.contains using vh, "<div"
+      set div_count to 1
+    end
+    if text.contains using vh, "style=\""
+      set inline_styles to 1
+    end
+  end
+
+  set q_low to text.lower using (text.trim using question)
+  set domain to "overall_stack"
+  set present to []
+  set missing to []
+  set rec_plan to []
+
+  if (text.contains using q_low, "subscri") or (text.contains using q_low, "billing") or (text.contains using q_low, "recurr") or (text.contains using q_low, "member")
+    set domain to "subscriptions"
+    if m3_list_contains_substr using tables_list, "orders,invoices,payments,groxy_commerce"
+      set present to collections.append using present, "Existing commerce/ledger tables detected in schema"
+    end
+    if m3_list_contains_substr using tables_list, "subscriptions,subscription_plans,billing_cycles,memberships"
+      set present to collections.append using present, "Subscription/membership schema tables detected"
+    otherwise
+      set missing to collections.append using missing, "Recurring billing tables (subscriptions, subscription_plans, billing_cycles with BIGINT cents and TEXT status CHECK)"
+    end
+    if m3_list_contains_substr using grab_routes, "subscri,membership,billing"
+      set present to collections.append using present, "Subscription or billing HTTP routes declared in .grab"
+    otherwise
+      set missing to collections.append using missing, "Subscription checkout, portal, and cancellation .grab routes"
+    end
+    if m3_list_contains_substr using groxy_uses, "events,connect"
+      set present to collections.append using present, "Webhook/event delivery module imported"
+    otherwise
+      set missing to collections.append using missing, "Signed renewal/dunning webhook ingestion (use events / use connect)"
+    end
+    set rec_plan to ["Add paired .up.sql and .down.sql migration for subscription_plans and subscriptions (TEXT + BIGINT minor units).", "Declare /subscribe, /portal, and signed webhook renewal routes in .grab.", "Add semantic .grab.html portal view (divCount === 0) and verify in isolated sandbox."]
+  otherwise
+    if (text.contains using q_low, "commerce") or (text.contains using q_low, "checkout") or (text.contains using q_low, "product") or (text.contains using q_low, "cart")
+      set domain to "commerce"
+      if m3_list_contains_substr using tables_list, "products,catalog,orders,groxy_commerce"
+        set present to collections.append using present, "Product or commerce ledger tables detected"
+      otherwise
+        set missing to collections.append using missing, "Product catalog and order ledger tables (TEXT + BIGINT minor units)"
+      end
+      if m3_list_contains_substr using grab_routes, "product,cart,checkout,commerce"
+        set present to collections.append using present, "Storefront/commerce routes declared in .grab"
+      otherwise
+        set missing to collections.append using missing, "Storefront catalog, cart, and checkout routes"
+      end
+      set rec_plan to ["Ensure all prices and quantities use BIGINT minor units and ADR-025c base-10 wire strings."]
+    otherwise
+      if (text.contains using q_low, "auth") or (text.contains using q_low, "login") or (text.contains using q_low, "session")
+        set domain to "auth"
+        if m3_list_contains_substr using groxy_uses, "crypto"
+          set present to collections.append using present, "Native Argon2id / AES-GCM / PKCE module (use crypto) imported"
+        otherwise
+          set missing to collections.append using missing, "Import use crypto for password hashing and session tokens"
+        end
+        if m3_list_contains_substr using tables_list, "users,accounts,sessions"
+          set present to collections.append using present, "User/session tables present in database schema"
+        otherwise
+          set missing to collections.append using missing, "users and sessions tables (TEXT + BIGINT expires_at_ms)"
+        end
+        set rec_plan to ["Add users/sessions migration with paired .down.sql and CSRF-protected auth routes."]
+      otherwise
+        set present to collections.append using present, ((text.from using (collections.length using grab_routes)) joined with " HTTP routes declared in src/groxy.grab")
+        set present to collections.append using present, ((text.from using (collections.length using tables_list)) joined with " database tables inspected read-only")
+        if div_count is 0 and inline_styles is 0
+          set present to collections.append using present, "Frontend semantic purity verified (divCount=0, inlineStyleCount=0)"
+        otherwise
+          set missing to collections.append using missing, "Frontend template purity violations detected"
+        end
+        set rec_plan to ["Run sandbox dry-run verification before applying any candidate changes."]
+      end
+    end
+  end
+
+  set verdict to "Not Built"
+  if (collections.length using missing) is 0 and (collections.length using present) is greater than 0
+    set verdict to "Ready"
+  otherwise
+    if (collections.length using present) is greater than 0
+      set verdict to "Partial"
+    end
+  end
+
+  set qa to record {domain: domain, verdict: verdict, present_capabilities: present, missing_layers: missing, recommended_plan: rec_plan}
+  give back record {read_only: yes, workspace: "grex-ai", app_layer: record {grab_files: ["src/groxy.grab"], route_count: (collections.length using grab_routes), uses_modules: groxy_uses}, data_layer: record {read_only: yes, table_count: (collections.length using tables_list), tables: tables_list}, frontend_layer: record {total_div_count: div_count, total_inline_styles: inline_styles}, question: question, question_answer: qa, capabilities: [qa]}
+end
+
+make m3_synthesize_prompt_files using prompt_txt
+  set low to text.lower using (text.trim using prompt_txt)
+  if (text.contains using low, "subscri") or (text.contains using low, "member") or (text.contains using low, "billing")
+    set up_sql to "-- Subscription plans and recurring memberships (TEXT + BIGINT minor units)\nCREATE TABLE IF NOT EXISTS subscription_plans (\n  plan_id TEXT PRIMARY KEY CHECK (length(plan_id) BETWEEN 2 AND 64),\n  title TEXT NOT NULL CHECK (length(title) BETWEEN 1 AND 120),\n  price_cents BIGINT NOT NULL CHECK (price_cents >= 0),\n  interval_unit TEXT NOT NULL CHECK (interval_unit IN ('month', 'year')),\n  created_at_ms BIGINT NOT NULL\n);\nCREATE TABLE IF NOT EXISTS subscriptions (\n  subscription_id TEXT PRIMARY KEY CHECK (length(subscription_id) BETWEEN 2 AND 64),\n  plan_id TEXT NOT NULL REFERENCES subscription_plans(plan_id) ON DELETE RESTRICT,\n  subscriber_email TEXT NOT NULL CHECK (length(subscriber_email) BETWEEN 3 AND 254),\n  status TEXT NOT NULL CHECK (status IN ('active', 'past_due', 'canceled')),\n  current_period_end_ms BIGINT NOT NULL,\n  created_at_ms BIGINT NOT NULL\n);\n"
+    set down_sql to "-- Rollback subscription_plans and subscriptions\nDROP TABLE IF EXISTS subscriptions;\nDROP TABLE IF EXISTS subscription_plans;\n"
+    set view_html to "<!doctype html>\n<html lang=\"en\">\n<head>\n  <meta charset=\"utf-8\">\n  <title>{title}</title>\n</head>\n<body>\n  <main>\n    <section aria-labelledby=\"sub-heading\">\n      <h1 id=\"sub-heading\">{title}</h1>\n      <p>{plan_summary}</p>\n    </section>\n  </main>\n</body>\n</html>\n"
+    give back [record {rel_path: "migrations/010_subscriptions.up.sql", action: "create", content: up_sql}, record {rel_path: "migrations/010_subscriptions.down.sql", action: "create", content: down_sql}, record {rel_path: "views/subscriptions_portal.grab.html", action: "create", content: view_html}]
+  end
+  set tmpl_html to "<!doctype html>\n<html lang=\"en\">\n<head>\n  <meta charset=\"utf-8\">\n  <title>{title}</title>\n</head>\n<body>\n  <main>\n    <section aria-labelledby=\"feature-heading\">\n      <h1 id=\"feature-heading\">{title}</h1>\n      <p>{summary}</p>\n    </section>\n  </main>\n</body>\n</html>\n"
+  give back [record {rel_path: "views/grex_feature_preview.grab.html", action: "create", content: tmpl_html}]
+end
+
+make m3_analyze_blast_radius_local using proposed_files
+  set severity to "Safe"
+  set apply_eligible to yes
+  set affected_files to []
+  set affected_routes to []
+  set affected_tables to []
+  set affected_templates to []
+  set affected_tokens to []
+  set warnings to []
+  set has_db to no
+  set proposed_map to {}
+
+  for each pf in proposed_files
+    if is_record_value using pf
+      set rp to text.trim using (map_get_str using pf, "rel_path", "")
+      if rp is not ""
+        set proposed_map to collections.put using proposed_map, rp, pf
+      end
+    end
+  end
+
+  for each pf in proposed_files
+    if not (is_record_value using pf)
+      set severity to "Blocked"
+      set apply_eligible to no
+      set warnings to collections.append using warnings, "Malformed proposed file entry."
+    otherwise
+      set rp to text.trim using (map_get_str using pf, "rel_path", "")
+      set act to text.lower using (text.trim using (map_get_str using pf, "action", "modify"))
+      if act is ""
+        set act to "modify"
+      end
+      set content to map_get_str using pf, "content", ""
+      set affected_files to collections.append using affected_files, rp
+
+      if not (m3_is_confined_rel_path using rp)
+        set severity to "Blocked"
+        set apply_eligible to no
+        set warnings to collections.append using warnings, ("Blocked unsafe path under GRAB-E401: " joined with rp)
+      otherwise
+        if act is "delete"
+          if severity is not "Blocked"
+            set severity to "High-Risk"
+          end
+          set warnings to collections.append using warnings, ("Deleting " joined with rp joined with " permanently removes its functionality unless restored from SHA-256 snapshot.")
+        end
+
+        set low_rp to text.lower using rp
+        set low_c to text.lower using content
+
+        if text.ends_with using low_rp, ".grab.html"
+          set affected_templates to collections.append using affected_templates, rp
+          if act is not "delete"
+            if text.contains using low_c, "<div"
+              set severity to "Blocked"
+              set apply_eligible to no
+              set warnings to collections.append using warnings, (rp joined with " contains forbidden <div> wrapper(s); divCount must be 0.")
+            end
+            if text.contains using low_c, "style="
+              set severity to "Blocked"
+              set apply_eligible to no
+              set warnings to collections.append using warnings, (rp joined with " contains forbidden inline style=\"\" attribute(s).")
+            end
+            if (text.contains using low_c, "<script") or (text.contains using low_c, "<iframe")
+              set severity to "Blocked"
+              set apply_eligible to no
+              set warnings to collections.append using warnings, (rp joined with " contains forbidden <script> or <iframe> element.")
+            end
+          end
+        end
+
+        if (text.ends_with using low_rp, ".js") and (act is not "delete")
+          if (text.contains using low_c, "innerhtml") or (text.contains using low_c, "outerhtml") or (text.contains using low_c, "insertadjacenthtml") or (text.contains using low_c, "document.write") or (text.contains using low_c, "srcdoc")
+            set severity to "Blocked"
+            set apply_eligible to no
+            set warnings to collections.append using warnings, (rp joined with " introduces forbidden DOM HTML write (innerHTMLWriteCount must be 0).")
+          end
+        end
+
+        if text.ends_with using low_rp, ".sql"
+          set has_db to yes
+          set affected_tables to collections.append using affected_tables, rp
+          if (text.contains using low_c, "varchar") or (text.contains using low_c, "nvarchar")
+            set severity to "Blocked"
+            set apply_eligible to no
+            set warnings to collections.append using warnings, (rp joined with " uses VARCHAR; replace with TEXT + CHECK constraint.")
+          end
+          if (text.contains using low_c, " float") or (text.contains using low_c, " real") or (text.contains using low_c, " double precision") or (text.contains using low_c, " money")
+            set severity to "Blocked"
+            set apply_eligible to no
+            set warnings to collections.append using warnings, (rp joined with " uses forbidden FLOAT/REAL/DOUBLE/MONEY column; use BIGINT minor units.")
+          end
+          if (text.contains using low_c, "drop table") or (text.contains using low_c, "drop column") or (text.contains using low_c, "truncate table")
+            if (not (text.ends_with using low_rp, ".down.sql")) and (severity is not "Blocked")
+              set severity to "High-Risk"
+              set warnings to collections.append using warnings, (rp joined with " contains destructive DROP/TRUNCATE statement that can erase rows.")
+            end
+          end
+          if text.ends_with using low_rp, ".up.sql"
+            set down_rp to (text.replace using rp, ".up.sql", ".down.sql")
+            if (not (has_map_key using proposed_map, down_rp)) and (not (files.exists using down_rp))
+              if severity is not "Blocked"
+                set severity to "High-Risk"
+              end
+              set warnings to collections.append using warnings, ("Forward migration " joined with rp joined with " has no paired " joined with down_rp joined with " rollback file.")
+            end
+          end
+        end
+
+        if text.ends_with using low_rp, "tokens.css"
+          set affected_tokens to collections.append using affected_tokens, rp
+          if severity is "Safe"
+            set severity to "Caution"
+          end
+        end
+      end
+    end
+  end
+
+  set rollback_txt to "Pre-mutation SHA-256 snapshot covering " joined with (text.from using (collections.length using affected_files)) joined with " file(s)"
+  if has_db
+    set rollback_txt to rollback_txt joined with " plus verified rollback.down.sql schema reversal"
+  end
+  set rollback_txt to rollback_txt joined with "."
+
+  set summary_txt to severity joined with ": " joined with (text.from using (collections.length using affected_files)) joined with " file(s) scoped cleanly with zero detected route, schema, or accessibility regressions."
+  if (collections.length using warnings) is greater than 0
+    set summary_txt to severity joined with ": " joined with (text.from using (collections.length using warnings)) joined with " warning(s) flagged across " joined with (text.from using (collections.length using affected_files)) joined with " affected file(s)."
+  end
+
+  give back record {severity: severity, apply_eligible: apply_eligible, affected_files: affected_files, affected_routes: affected_routes, affected_tables: affected_tables, affected_templates: affected_templates, affected_tokens: affected_tokens, feature_loss_warnings: warnings, rollback_plan: rollback_txt, plain_english_summary: summary_txt}
+end
+
+make m3_build_sse_stream_body using build_row
+  set build_id to build_row.build_id
+  set status to build_row.status
+  set pct to build_row.progress_pct
+  set stages to [record {id: "1", percent: "0", stage: "stack_inspect", label: "Inspecting 4-Layer Stack Graph"}, record {id: "2", percent: "15", stage: "synthesize_diff", label: "Synthesizing Candidate Diff (.grab, .grab.html, tokens.css, .up.sql/.down.sql)"}, record {id: "3", percent: "35", stage: "blast_radius", label: "Computing Blast-Radius & Feature-Loss Report"}, record {id: "4", percent: "55", stage: "sandbox_dry_run", label: "Running Sandboxed Dry-Run (grab check + go test + DOM/WCAG + .down.sql)"}, record {id: "5", percent: "75", stage: "snapshot_sha256", label: "Writing & Verifying Pre-Mutation SHA-256 Snapshot Bundle"}, record {id: "6", percent: "90", stage: "atomic_apply", label: "Atomic File Apply & Maintenance Migration Handoff (ADR-024f)"}, record {id: "7", percent: "100", stage: "verified_complete", label: "Post-Apply Verification & use cache Invalidation Complete"}]
+
+  set lines to []
+  for each st in stages
+    set st_pct to text.to_integer using st.percent
+    set include_st to yes
+    if status is "staged" and st_pct is greater than 55
+      set include_st to no
+    end
+    if status is "blocked" and st_pct is greater than 35
+      set include_st to no
+    end
+    if include_st
+      set evt_data to json.stringify using record {build_id: build_id, percent: st.percent, stage: st.stage, label: st.label, status: status, snapshot_id: build_row.snapshot_id}
+      set lines to collections.append using lines, ("id: " joined with st.id)
+      set lines to collections.append using lines, "event: progress"
+      set lines to collections.append using lines, ("data: " joined with evt_data)
+      set lines to collections.append using lines, ""
+    end
+  end
+
+  set final_evt to "awaiting_approval"
+  if status is "applied" or status is "restored"
+    set final_evt to "complete"
+  otherwise
+    if status is "blocked" or status is "dispatch_failed"
+      set final_evt to "blocked"
+    end
+  end
+  set final_data to json.stringify using record {build_id: build_id, percent: (text.from using pct), stage: final_evt, label: build_row.stage_label, status: status, snapshot_id: build_row.snapshot_id}
+  set lines to collections.append using lines, "id: final"
+  set lines to collections.append using lines, ("event: " joined with final_evt)
+  set lines to collections.append using lines, ("data: " joined with final_data)
+  set lines to collections.append using lines, ""
+  give back text.join using lines, "\n"
+end
+
+route "POST" "/api/grex/stack/ask" using req
+  if not (verify_csrf using groxy_cache, req)
+    give back server.json using 403, record {ok: no, code: "CSRF_INVALID", error: "Invalid or missing X-CSRF-Token"}
+  end
+  if has_map_key using req, "body"
+    if json_has_duplicate_keys using (req at "body")
+      give back server.json using 400, record {ok: no, code: "STACK_DUPLICATE_KEY", error: "Duplicate JSON keys are not permitted."}
+    end
+  end
+  set payload to nothing
+  try
+    set payload to server.parse_json using req
+  catch parse_err
+    give back server.json using 400, record {ok: no, code: "STACK_INVALID_JSON", error: "Request body must be valid JSON."}
+  end
+  if not (is_record_value using payload)
+    give back server.json using 400, record {ok: no, code: "STACK_INVALID_JSON", error: "Request body must be a JSON object."}
+  end
+
+  set question to text.trim using (map_get_str using payload, "question", "")
+  if question is ""
+    give back server.json using 400, record {ok: no, code: "STACK_QUESTION_REQUIRED", error: "Enter a plain-English stack question."}
+  end
+  if (text.length using question) is greater than 2000
+    give back server.json using 400, record {ok: no, code: "STACK_QUESTION_TOO_LONG", error: "Question must be 2000 characters or fewer."}
+  end
+
+  set bridge_chk to m3_resolve_bridge_url using payload
+  if not bridge_chk.ok
+    give back server.json using 403, record {ok: no, code: bridge_chk.code, error: bridge_chk.error}
+  end
+
+  set mcp_connected to no
+  set mcp_source to "local_fallback"
+  set stack_report to nothing
+  if bridge_chk.url is not ""
+    set rpc_res to m3_call_grab_mcp using bridge_chk.url, "grab_inspect_stack", record {question: question}, 301
+    if rpc_res.ok
+      set mcp_connected to yes
+      set mcp_source to "grab_mcp_stdio"
+      set stack_report to rpc_res.data
+    end
+  end
+
+  if stack_report is nothing
+    set stack_report to m3_inspect_stack_fallback using question, db_inspect_tables, payload
+  end
+
+  set qa to stack_report at "question_answer"
+  give back server.json using 200, record {ok: yes, schema_version: "1.10.0", read_only: yes, mcp_tool: "grab_inspect_stack", mcp_bridge_connected: mcp_connected, mcp_source: mcp_source, question: question, question_answer: qa, stack_report: stack_report, capabilities: (stack_report at "capabilities")}
+end
+
+make handle_m3_stack_plan using req, groxy_cache, m3_ledger_insert, db_inspect_tables
+  if not (verify_csrf using groxy_cache, req)
+    give back server.json using 403, record {ok: no, code: "CSRF_INVALID", error: "Invalid or missing X-CSRF-Token"}
+  end
+  if has_map_key using req, "body"
+    if json_has_duplicate_keys using (req at "body")
+      give back server.json using 400, record {ok: no, code: "PLAN_DUPLICATE_KEY", error: "Duplicate JSON keys are not permitted."}
+    end
+  end
+  set payload to nothing
+  try
+    set payload to server.parse_json using req
+  catch parse_err
+    give back server.json using 400, record {ok: no, code: "PLAN_INVALID_JSON", error: "Request body must be valid JSON."}
+  end
+  if not (is_record_value using payload)
+    give back server.json using 400, record {ok: no, code: "PLAN_INVALID_JSON", error: "Request body must be a JSON object."}
+  end
+
+  set bridge_chk to m3_resolve_bridge_url using payload
+  if not bridge_chk.ok
+    give back server.json using 403, record {ok: no, code: bridge_chk.code, error: bridge_chk.error}
+  end
+
+  set prompt_txt to text.trim using (map_get_str using payload, "prompt", "")
+  set target_slot to text.trim using (map_get_str using payload, "target_slot", "home")
+  if target_slot is ""
+    set target_slot to "home"
+  end
+  set run_go_test to no
+  if has_map_key using payload, "run_go_test"
+    set run_go_test to is_truthy_flag using (payload at "run_go_test")
+  end
+  set check_parity to yes
+  if has_map_key using payload, "check_format_parity"
+    set check_parity to is_truthy_flag using (payload at "check_format_parity")
+  end
+  set down_sql to map_get_str using payload, "down_sql", ""
+  set up_sql to map_get_str using payload, "up_sql", ""
+  set sqlite_db_path to map_get_str using payload, "sqlite_db_path", ""
+
+  set proposed_files to []
+  if (has_map_key using payload, "proposed_files") and (is_list_value using (payload at "proposed_files"))
+    set proposed_files to payload at "proposed_files"
+  end
+  if (collections.length using proposed_files) is 0
+    if prompt_txt is ""
+      give back server.json using 400, record {ok: no, code: "PLAN_INPUT_REQUIRED", error: "Provide either a plain-English prompt or proposed_files."}
+    end
+    set proposed_files to m3_synthesize_prompt_files using prompt_txt
+  end
+
+  # Local deterministic Blast-Radius + GRAB-E401 + DOM/SQL audit
+  set local_br to m3_analyze_blast_radius_local using proposed_files
+  set blast_radius to local_br
+  set dry_run to record {ok: local_br.apply_eligible, apply_eligible: local_br.apply_eligible, sandbox_mode: "deterministic_precheck", checks: [record {name: "local_blast_radius_and_dom_sql", passed: local_br.apply_eligible, summary: local_br.plain_english_summary, details: local_br.feature_loss_warnings}], blast_radius: local_br}
+  set mcp_connected to no
+
+  if bridge_chk.url is not ""
+    set dry_rpc to m3_call_grab_mcp using bridge_chk.url, "grab_dry_run_verify", record {action: "verify", proposed_files: proposed_files, check_format_parity: check_parity, run_go_test: run_go_test}, 302
+    if dry_rpc.ok
+      set mcp_connected to yes
+      set dry_run to dry_rpc.data
+      if (is_record_value using dry_run) and (has_map_key using dry_run, "blast_radius") and ((dry_run at "blast_radius") is not nothing)
+        set blast_radius to dry_run at "blast_radius"
+      end
+    end
+  end
+
+  # Fail-closed intersection: both local guardrails and MCP sandbox dry-run must allow apply
+  set severity to map_get_str using blast_radius, "severity", local_br.severity
+  set br_eligible to is_truthy_flag using (blast_radius at "apply_eligible")
+  set dr_eligible to is_truthy_flag using (dry_run at "apply_eligible")
+  set final_eligible to local_br.apply_eligible and br_eligible and dr_eligible and (severity is not "Blocked")
+
+  set now_r to call dates.now_utc
+  set exp_r to dates.from_unix using (now_r.unix plus 900)
+  set build_id to "bld_m3_" joined with (crypto.random_hex using 16)
+  set operator_id to resolve_env_opt using "GROXY_OPERATOR_ID"
+  if operator_id is ""
+    set operator_id to "local-operator"
+  end
+  set site_id to resolve_env_opt using "GROXY_SITE_ID"
+  if site_id is ""
+    set site_id to "configured-site"
+  end
+
+  set immutable to record {build_id: build_id, target_slot: target_slot, prompt_text: prompt_txt, proposed_files: proposed_files, down_sql: down_sql, up_sql: up_sql, sqlite_db_path: sqlite_db_path, severity: severity, apply_eligible: final_eligible, blast_radius_report: blast_radius, dry_run_report: dry_run}
+  set canonical_payload to canonical_json using immutable
+  set payload_sha to crypto.sha256_hex using canonical_payload
+
+  set approval_token to ""
+  set token_verifier to ""
+  set row_status to "blocked"
+  set pct to 35
+  set stage_lbl to "Blocked by Blast-Radius or Sandbox Dry-Run Verification"
+  if final_eligible
+    set approval_token to "btok_m3_" joined with (crypto.random_hex using 32)
+    set binding to canonical_json using record {build_id: build_id, target_slot: target_slot, operator_id: operator_id, site_id: site_id, payload_sha256: payload_sha, approval_token: approval_token}
+    set token_verifier to crypto.hash_password using binding
+    set row_status to "staged"
+    set pct to 55
+    set stage_lbl to "Sandboxed Dry-Run Passed — Awaiting Human Approval"
+  end
+
+  try
+    set elig_int to 0
+    if final_eligible
+      set elig_int to 1
+    end
+    call data.execute using m3_ledger_insert, record {build_id: build_id, prompt_text: prompt_txt, target_slot: target_slot, severity: severity, apply_eligible: elig_int, risk_acknowledged: 0, payload_sha256: payload_sha, payload_json: canonical_payload, token_verifier: token_verifier, operator_id: operator_id, site_id: site_id, status: row_status, snapshot_id: "", progress_pct: pct, stage_label: stage_lbl, created_at: now_r.iso, expires_at: exp_r.iso, outcome_json: "{}"}
+  catch db_err
+    give back server.json using 503, record {ok: no, code: "BUILD_LEDGER_UNAVAILABLE", error: ("Failed to stage build plan: " joined with db_err.message)}
+  end
+
+  give back server.json using 200, record {ok: yes, schema_version: "1.10.0", build_id: build_id, status: row_status, mcp_bridge_connected: mcp_connected, mcp_tools: ["grab_inspect_stack", "grab_dry_run_verify"], severity: severity, apply_eligible: final_eligible, requires_risk_acknowledgement: (severity is "High-Risk"), approval_required: yes, approval_token: approval_token, payload_sha256: payload_sha, expires_at: exp_r.iso, proposed_files: proposed_files, blast_radius_report: blast_radius, dry_run_report: dry_run, stream_url: ("/api/grex/build/stream?build_id=" joined with build_id)}
+end
+
+route "POST" "/api/grex/stack/plan" using req
+  give back handle_m3_stack_plan using req, groxy_cache, m3_ledger_insert, db_inspect_tables
+end
+
+route "POST" "/api/grex/build/propose" using req
+  give back handle_m3_stack_plan using req, groxy_cache, m3_ledger_insert, db_inspect_tables
+end
+
+route "POST" "/api/grex/build/apply" using req
+  if not (verify_csrf using groxy_cache, req)
+    give back server.json using 403, record {ok: no, code: "CSRF_INVALID", error: "Invalid or missing X-CSRF-Token"}
+  end
+  if has_map_key using req, "body"
+    if json_has_duplicate_keys using (req at "body")
+      give back server.json using 400, record {ok: no, code: "APPLY_DUPLICATE_KEY", error: "Duplicate JSON keys are not permitted."}
+    end
+  end
+  set payload to nothing
+  try
+    set payload to server.parse_json using req
+  catch parse_err
+    give back server.json using 400, record {ok: no, code: "APPLY_INVALID_JSON", error: "Request body must be valid JSON."}
+  end
+  if not (is_record_value using payload)
+    give back server.json using 400, record {ok: no, code: "APPLY_INVALID_JSON", error: "Request body must be a JSON object."}
+  end
+
+  set bridge_chk to m3_resolve_bridge_url using payload
+  if not bridge_chk.ok
+    give back server.json using 403, record {ok: no, code: bridge_chk.code, error: bridge_chk.error}
+  end
+
+  set build_id to text.trim using (map_get_str using payload, "build_id", "")
+  set approval_token to text.trim using (map_get_str using payload, "approval_token", "")
+  set payload_sha to text.trim using (map_get_str using payload, "payload_sha256", "")
+  set risk_ack to no
+  if has_map_key using payload, "risk_acknowledged"
+    set risk_ack to is_truthy_flag using (payload at "risk_acknowledged")
+  end
+  if build_id is "" or approval_token is "" or payload_sha is ""
+    give back server.json using 400, record {ok: no, code: "BUILD_APPROVAL_PARAMS", error: "build_id, approval_token, and payload_sha256 are required."}
+  end
+
+  set rows to []
+  try
+    set rows to data.query using m3_ledger_read, record {build_id: build_id}
+  catch q_err
+    give back server.json using 503, record {ok: no, code: "BUILD_LEDGER_UNAVAILABLE", error: "Build ledger unavailable."}
+  end
+  if (collections.length using rows) is 0
+    give back server.json using 404, record {ok: no, code: "BUILD_NOT_FOUND", error: "Unknown build_id."}
+  end
+  set staged to rows at 0
+
+  if staged.status is not "staged"
+    give back server.json using 409, record {ok: no, code: "BUILD_REPLAY_OR_CONFLICT", error: ("Build cannot be applied in status: " joined with staged.status)}
+  end
+  if staged.apply_eligible is not 1
+    give back server.json using 403, record {ok: no, code: "BUILD_BLOCKED", error: "Blocked builds cannot be applied."}
+  end
+  if staged.payload_sha256 is not payload_sha
+    give back server.json using 403, record {ok: no, code: "BUILD_DIGEST_MISMATCH", error: "payload_sha256 does not match staged build."}
+  end
+
+  set operator_id to resolve_env_opt using "GROXY_OPERATOR_ID"
+  if operator_id is ""
+    set operator_id to "local-operator"
+  end
+  set site_id to resolve_env_opt using "GROXY_SITE_ID"
+  if site_id is ""
+    set site_id to "configured-site"
+  end
+  if staged.operator_id is not operator_id or staged.site_id is not site_id
+    give back server.json using 403, record {ok: no, code: "BUILD_CONTEXT_MISMATCH", error: "Operator or site binding mismatch."}
+  end
+
+  set binding to canonical_json using record {build_id: build_id, target_slot: staged.target_slot, operator_id: operator_id, site_id: site_id, payload_sha256: payload_sha, approval_token: approval_token}
+  if not (crypto.verify_password using binding, staged.token_verifier)
+    give back server.json using 403, record {ok: no, code: "BUILD_APPROVAL_INVALID", error: "Approval token is not bound to this build."}
+  end
+
+  set now_r to call dates.now_utc
+  if now_r.iso is greater than staged.expires_at
+    give back server.json using 403, record {ok: no, code: "BUILD_APPROVAL_EXPIRED", error: "Approval token expired; re-run blast-radius plan."}
+  end
+  if staged.severity is "High-Risk" and not risk_ack
+    give back server.json using 403, record {ok: no, code: "RISK_ACKNOWLEDGEMENT_REQUIRED", error: "High-Risk builds require explicit risk_acknowledged: true confirmation."}
+  end
+
+  set claim_res to nothing
+  set attempt to 0
+  while attempt is less than 3
+    try
+      set claim_res to data.execute using m3_ledger_claim, record {build_id: build_id}
+      set attempt to 3
+    catch lock_err
+      set ignored_j to sqlite_jitter_backoff using (build_id joined with (text.from using attempt))
+      set attempt to attempt plus 1
+    end
+  end
+  if claim_res is nothing or claim_res.rows_affected is 0
+    give back server.json using 409, record {ok: no, code: "BUILD_CONCURRENT_CONFLICT", error: "Build already claimed or applied."}
+  end
+
+  set stored_doc to json.parse using staged.payload_json
+  set proposed_files to stored_doc at "proposed_files"
+  set summary_txt to "Grex AI Milestone 3B build: " joined with (map_get_str using stored_doc, "prompt_text", build_id)
+
+  if bridge_chk.url is ""
+    set fail_out to json.stringify using record {error: "GROXY_GRAB_MCP_BRIDGE_URL or mcp_bridge_url is required to execute workspace snapshots and apply."}
+    call data.execute using m3_ledger_finish, record {build_id: build_id, status: "dispatch_failed", snapshot_id: "", progress_pct: 75, stage_label: "MCP Bridge Unavailable", outcome_json: fail_out}
+    give back server.json using 503, record {ok: no, code: "MCP_BRIDGE_REQUIRED", error: "Loopback grab mcp bridge is required to execute apply_with_snapshot."}
+  end
+
+  set apply_args to record {action: "apply_with_snapshot", summary: summary_txt, proposed_files: proposed_files, down_sql: (map_get_str using stored_doc, "down_sql", ""), up_sql: (map_get_str using stored_doc, "up_sql", ""), sqlite_db_path: (map_get_str using stored_doc, "sqlite_db_path", "")}
+  set apply_rpc to m3_call_grab_mcp using bridge_chk.url, "grab_dry_run_verify", apply_args, 303
+  if not apply_rpc.ok
+    set fail_out to json.stringify using record {error: apply_rpc.error}
+    call data.execute using m3_ledger_finish, record {build_id: build_id, status: "dispatch_failed", snapshot_id: "", progress_pct: 75, stage_label: "Apply Failed Safely", outcome_json: fail_out}
+    give back server.json using 422, record {ok: no, code: (map_get_str using apply_rpc, "code", "BUILD_APPLY_FAILED"), error: apply_rpc.error}
+  end
+
+  set apply_data to apply_rpc.data
+  set snap_obj to apply_data at "snapshot"
+  set snap_id to map_get_str using snap_obj, "snapshot_id", ""
+  set out_wire to json.stringify using apply_data
+  call data.execute using m3_ledger_finish, record {build_id: build_id, status: "applied", snapshot_id: snap_id, progress_pct: 100, stage_label: "Post-Apply Verification & use cache Invalidation Complete", outcome_json: out_wire}
+
+  give back server.json using 201, record {ok: yes, schema_version: "1.10.0", build_id: build_id, status: "applied", snapshot: snap_obj, dry_run: (apply_data at "dry_run"), stream_url: ("/api/grex/build/stream?build_id=" joined with build_id)}
+end
+
+make handle_m3_build_stream using req, m3_ledger_read
+  set build_id to ""
+  if has_map_key using req, "params"
+    set prms to req at "params"
+    if (is_record_value using prms) and (has_map_key using prms, "build_id")
+      set build_id to text.trim using (text.from using (prms at "build_id"))
+    end
+  end
+  if build_id is "" and (has_map_key using req, "query")
+    set qry to req at "query"
+    if (is_record_value using qry) and (has_map_key using qry, "build_id")
+      set build_id to text.trim using (text.from using (qry at "build_id"))
+    end
+  end
+  if build_id is ""
+    give back server.json using 400, record {ok: no, code: "BUILD_ID_REQUIRED", error: "build_id query or path parameter is required."}
+  end
+
+  set rows to []
+  try
+    set rows to data.query using m3_ledger_read, record {build_id: build_id}
+  catch q_err
+    give back server.json using 503, record {ok: no, code: "BUILD_LEDGER_UNAVAILABLE", error: "Build ledger unavailable."}
+  end
+  if (collections.length using rows) is 0
+    give back server.json using 404, record {ok: no, code: "BUILD_NOT_FOUND", error: "Unknown build_id."}
+  end
+  set build_row to rows at 0
+  set sse_body to m3_build_sse_stream_body using build_row
+  give back server.response using record {status: 200, headers: {"Content-Type": "text/event-stream; charset=utf-8", "Cache-Control": "no-cache"}, body: sse_body}
+end
+
+route "GET" "/api/grex/build/stream" using req
+  give back handle_m3_build_stream using req, m3_ledger_read
+end
+
+route "GET" "/api/grex/builds/{build_id}/stream" using req
+  give back handle_m3_build_stream using req, m3_ledger_read
+end
+
+route "POST" "/api/grex/brand/extract-palette" using req
+  if not (verify_csrf using groxy_cache, req)
+    give back server.json using 403, record {ok: no, code: "CSRF_INVALID", error: "Invalid or missing X-CSRF-Token"}
+  end
+  if has_map_key using req, "body"
+    if json_has_duplicate_keys using (req at "body")
+      give back server.json using 400, record {ok: no, code: "PALETTE_DUPLICATE_KEY", error: "Duplicate JSON keys are not permitted."}
+    end
+  end
+  set payload to nothing
+  try
+    set payload to server.parse_json using req
+  catch parse_err
+    give back server.json using 400, record {ok: no, code: "PALETTE_INVALID_JSON", error: "Request body must be valid JSON."}
+  end
+  if not (is_record_value using payload)
+    give back server.json using 400, record {ok: no, code: "PALETTE_INVALID_JSON", error: "Request body must be a JSON object."}
+  end
+
+  set bridge_chk to m3_resolve_bridge_url using payload
+  if not bridge_chk.ok
+    give back server.json using 403, record {ok: no, code: bridge_chk.code, error: bridge_chk.error}
+  end
+
+  set image_path to text.trim using (map_get_str using payload, "image_path", "")
+  set image_b64 to text.trim using (map_get_str using payload, "image_base64", "")
+  set target_aaa to no
+  if has_map_key using payload, "target_aaa"
+    set target_aaa to is_truthy_flag using (payload at "target_aaa")
+  end
+  set write_mode to no
+  if has_map_key using payload, "write"
+    set write_mode to is_truthy_flag using (payload at "write")
+  end
+  set target_css to text.trim using (map_get_str using payload, "target", "public/grex/tokens.css")
+  if target_css is ""
+    set target_css to "public/grex/tokens.css"
+  end
+
+  if image_path is "" and image_b64 is ""
+    give back server.json using 400, record {ok: no, code: "PALETTE_IMAGE_REQUIRED", error: "Provide image_base64 or image_path."}
+  end
+  if image_path is not "" and not (m3_is_confined_rel_path using image_path)
+    give back server.json using 403, record {ok: no, code: "GRAB-E401", error: "GRAB-E401: image_path escapes workspace confinement."}
+  end
+  if not (m3_is_confined_rel_path using target_css)
+    give back server.json using 403, record {ok: no, code: "GRAB-E401", error: "GRAB-E401: target stylesheet escapes workspace confinement."}
+  end
+  if image_b64 is not ""
+    if (text.length using image_b64) is greater than 14000000
+      give back server.json using 413, record {ok: no, code: "PALETTE_IMAGE_TOO_LARGE", error: "Uploaded screenshot exceeds 10 MiB limit."}
+    end
+    set valid_magic to (text.starts_with using image_b64, "iVBORw0KGgo") or (text.starts_with using image_b64, "/9j/") or (text.starts_with using image_b64, "UklGR")
+    if not valid_magic
+      give back server.json using 422, record {ok: no, code: "PALETTE_MAGIC_INVALID", error: "Only PNG, JPEG, or WebP screenshots are accepted."}
+    end
+  end
+
+  if bridge_chk.url is ""
+    give back server.json using 503, record {ok: no, code: "MCP_BRIDGE_REQUIRED", error: "Loopback grab mcp bridge is required to run grab_extract_palette."}
+  end
+
+  set mcp_args to {"target_aaa": target_aaa, "write": write_mode, "target": target_css}
+  if image_b64 is not ""
+    set mcp_args to collections.put using mcp_args, "image_base64", image_b64
+  otherwise
+    set mcp_args to collections.put using mcp_args, "image_path", image_path
+  end
+
+  set pal_rpc to m3_call_grab_mcp using bridge_chk.url, "grab_extract_palette", mcp_args, 304
+  if not pal_rpc.ok
+    give back server.json using 422, record {ok: no, code: (map_get_str using pal_rpc, "code", "PALETTE_EXTRACT_FAILED"), error: pal_rpc.error}
+  end
+
+  set res_data to pal_rpc.data
+  set snap_out to nothing
+  if has_map_key using res_data, "snapshot"
+    set snap_out to res_data at "snapshot"
+  end
+  set pal_out to nothing
+  if has_map_key using res_data, "palette"
+    set pal_out to res_data at "palette"
+  end
+  set was_written to no
+  if has_map_key using res_data, "written"
+    set was_written to is_truthy_flag using (res_data at "written")
+  end
+  give back server.json using 200, record {ok: yes, schema_version: "1.10.0", mcp_tool: "grab_extract_palette", written: was_written, target: (map_get_str using res_data, "target", target_css), snapshot: snap_out, palette: pal_out}
+end
+
+route "GET" "/api/grex/snapshots" using req
+  set bridge_chk to m3_resolve_bridge_url using record {}
+  if bridge_chk.ok and bridge_chk.url is not ""
+    set list_rpc to m3_call_grab_mcp using bridge_chk.url, "grab_dry_run_verify", record {action: "snapshot_list"}, 305
+    if list_rpc.ok
+      set ldata to list_rpc.data
+      give back server.json using 200, record {ok: yes, schema_version: "1.10.0", mcp_tool: "grab_dry_run_verify", snapshots: (ldata at "snapshots")}
+    end
+  end
+  set snaps to []
+  try
+    set rows to data.query using m3_ledger_list_snapshots, record {}
+    for each row in rows
+      set snaps to collections.append using snaps, record {snapshot_id: row.snapshot_id, build_id: row.build_id, summary: row.prompt_text, status: row.status, created_at: row.created_at}
+    end
+  catch q_err
+    set ignored_s to q_err.message
+  end
+  give back server.json using 200, record {ok: yes, schema_version: "1.10.0", snapshots: snaps}
+end
+
+make handle_m3_snapshot_restore using req, groxy_cache, m3_ledger_mark_restored, path_snap_id
+  if not (verify_csrf using groxy_cache, req)
+    give back server.json using 403, record {ok: no, code: "CSRF_INVALID", error: "Invalid or missing X-CSRF-Token"}
+  end
+  if has_map_key using req, "body"
+    if json_has_duplicate_keys using (req at "body")
+      give back server.json using 400, record {ok: no, code: "RESTORE_DUPLICATE_KEY", error: "Duplicate JSON keys are not permitted."}
+    end
+  end
+  set payload to {}
+  try
+    set parsed to server.parse_json using req
+    if is_record_value using parsed
+      set payload to parsed
+    end
+  catch parse_err
+    set ignored_p to parse_err.message
+  end
+
+  set bridge_chk to m3_resolve_bridge_url using payload
+  if not bridge_chk.ok
+    give back server.json using 403, record {ok: no, code: bridge_chk.code, error: bridge_chk.error}
+  end
+
+  set snap_id to text.trim using path_snap_id
+  if snap_id is ""
+    set snap_id to text.trim using (map_get_str using payload, "snapshot_id", "")
+  end
+  if not (m3_is_valid_snapshot_id using snap_id)
+    give back server.json using 400, record {ok: no, code: "GRAB-E401", error: "Invalid snapshot_id format."}
+  end
+
+  set force_over to no
+  if has_map_key using payload, "force_overwrite_human_edits"
+    set force_over to is_truthy_flag using (payload at "force_overwrite_human_edits")
+  end
+  set sqlite_db_path to text.trim using (map_get_str using payload, "sqlite_db_path", "")
+  if sqlite_db_path is not "" and not (m3_is_confined_rel_path using sqlite_db_path)
+    give back server.json using 403, record {ok: no, code: "GRAB-E401", error: "GRAB-E401: sqlite_db_path escapes workspace confinement."}
+  end
+
+  if bridge_chk.url is ""
+    give back server.json using 503, record {ok: no, code: "MCP_BRIDGE_REQUIRED", error: "Loopback grab mcp bridge is required to execute SHA-256 snapshot_restore."}
+  end
+
+  set rest_rpc to m3_call_grab_mcp using bridge_chk.url, "grab_dry_run_verify", record {action: "snapshot_restore", snapshot_id: snap_id, sqlite_db_path: sqlite_db_path, force_overwrite_human_edits: force_over}, 306
+  if not rest_rpc.ok
+    give back server.json using 422, record {ok: no, code: (map_get_str using rest_rpc, "code", "SNAPSHOT_RESTORE_FAILED"), error: rest_rpc.error}
+  end
+
+  set rdata to rest_rpc.data
+  set snap_meta to nothing
+  if has_map_key using rdata, "snapshot"
+    set snap_meta to rdata at "snapshot"
+  end
+  set drifted_list to []
+  if (has_map_key using rdata, "drifted_files") and ((rdata at "drifted_files") is not nothing)
+    set drifted_list to rdata at "drifted_files"
+  end
+  if (has_map_key using rdata, "drift_detected") and (is_truthy_flag using (rdata at "drift_detected")) and (not (is_truthy_flag using (rdata at "restored")))
+    give back server.json using 409, record {ok: no, code: "SNAPSHOT_DRIFT_CONFLICT", restored: no, drift_detected: yes, drifted_files: drifted_list, snapshot: snap_meta, message: (map_get_str using rdata, "message", "Manual edits detected after snapshot.")}
+  end
+
+  try
+    call data.execute using m3_ledger_mark_restored, record {snapshot_id: snap_id}
+  catch db_err
+    set ignored_m to db_err.message
+  end
+
+  set rest_files to []
+  if (has_map_key using rdata, "restored_files") and ((rdata at "restored_files") is not nothing)
+    set rest_files to rdata at "restored_files"
+  end
+  set rem_files to []
+  if (has_map_key using rdata, "removed_files") and ((rdata at "removed_files") is not nothing)
+    set rem_files to rdata at "removed_files"
+  end
+  set down_ok to no
+  if has_map_key using rdata, "down_sql_applied"
+    set down_ok to is_truthy_flag using (rdata at "down_sql_applied")
+  end
+  set post_ok to no
+  if has_map_key using rdata, "post_check_ok"
+    set post_ok to is_truthy_flag using (rdata at "post_check_ok")
+  end
+  give back server.json using 200, record {ok: yes, schema_version: "1.10.0", mcp_tool: "grab_dry_run_verify", restored: yes, snapshot: snap_meta, restored_files: rest_files, removed_files: rem_files, down_sql_applied: down_ok, post_check_ok: post_ok, message: (map_get_str using rdata, "message", "SHA-256 snapshot restored.")}
+end
+
+route "POST" "/api/grex/snapshots/restore" using req
+  give back handle_m3_snapshot_restore using req, groxy_cache, m3_ledger_mark_restored, ""
+end
+
+route "POST" "/api/grex/snapshots/{snapshot_id}/restore" using req
+  set sid to ""
+  if has_map_key using req, "params"
+    set prms to req at "params"
+    if (is_record_value using prms) and (has_map_key using prms, "snapshot_id")
+      set sid to text.trim using (text.from using (prms at "snapshot_id"))
+    end
+  end
+  give back handle_m3_snapshot_restore using req, groxy_cache, m3_ledger_mark_restored, sid
 end

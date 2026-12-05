@@ -75,6 +75,10 @@ Every `VIBE-RUN-SUMMARY-XXX.pdf` generated inside this repository (`grab report 
    - Includes **`What Changed:`** and **`Real-World User Example:`** subsections in clear, non-technical language beneath the technical changes so any founder or user immediately sees how the storefront/app experience improved.
 3. **`Ecosystem Layer Impact & Upgrade Guide`:**
    - Clearly states which neighboring ecosystem layers (`GRAB`, `Grex JS`, `GrabLab CMS`, `Grex Theme Builder`, `Grex AI`, `DataGrab`) benefit from or are affected by the changes, how they interact, and whether users need to upgrade a neighboring layer version.
+   - Every layer entry MUST explicitly carry one of the three status badges rendered as color-coded pills in `VIBE-RUN-SUMMARY-XXX.pdf`:
+     - `[COMPATIBLE]` (Green): works with zero changes required.
+     - `[SLIGHTLY COMPATIBLE]` (or `[UPGRADE RECOMMENDED]`, Amber): works in backwards-compatible mode but benefits from a minor upgrade.
+     - `[UPGRADE REQUIRED]` (Red): neighboring layer must be upgraded to unlock or stay compatible with the changes.
 
 ### Mandatory Milestone Snapshot Rule
 - **Ecosystem Snapshot Sync:** At the end of every milestone (before closing the milestone or pushing release promotions), every agent MUST run:

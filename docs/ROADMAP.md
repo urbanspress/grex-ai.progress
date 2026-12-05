@@ -172,3 +172,18 @@ Scope:
 - **Full-Site Technical SEO Spider (`POST /api/groxy/spider/crawl`):** Bounded, `GRAB-E402`-governed crawler auditing status codes, canonicals, redirect chains/loops, orphan pages, duplicate titles/H1s/meta descriptions, heading hierarchy, `schema.org` coverage, image `alt`/dimension hygiene, and internal PageRank authority.
 - **Contextual Auto-Internal-Linker (`POST /api/groxy/links/auto-stage`):** Generates context-aware internal link anchor diffs across draft/published entries (`GROXY-SAFE-001` single-use approval token + side-by-side human review before staging via `grab mcp`).
 - **Zero-Fee Bing Webmaster & Common Crawl Competitor Gap Analyzer (`POST /api/groxy/research/competitor-gap`):** Combines `GRAB-E402`-allowlisted public Common Crawl index queries, optional read-only Bing Webmaster / `gsc.readonly` metrics, and the Baked-In Knowledge Vault (`v1.8.0`) to uncover high-intent topic, keyword, and SERP feature gaps with `ADR-025c` exact metrics and zero paid third-party SEO API subscriptions.
+
+---
+
+## `v2.0.0` — Coordinated `Tier 3` Lexical Path Rename & Breaking Cleanup
+
+**Status:** Planned — Major Breaking Release (requires explicit project-owner approval per `ADR-027c`; deferred from `v1.x` to preserve 100% backwards compatibility)
+
+Scope:
+- **Coordinated `Tier 3` Lexical Path Migration (`grex-ai.progress` & `datagrab.progress`):** Perform the breaking internal path and package renames deferred during `v1.x` in a single synchronized `v2.0` cutover:
+  - `GROXY-EXPERT.md` -> `GREX-EXPERT.md`
+  - `public/groxy/` -> `public/grex/`
+  - `src/groxy.grab` -> `src/grex.grab`
+  - `cmd/groxy-desk/` -> `cmd/datagrab/` (DataGrab)
+  - `internal/groxybridge/` -> `internal/grexbridge/` (DataGrab)
+- **Cross-Repo Caller Fixtures & Test Alignment:** Update all cross-repository integration scripts, Go/GRAB/Node imports, installer manifests, and caller fixtures/tests across the ecosystem in tandem so all verification gates pass after the `v2.0` path cutover.

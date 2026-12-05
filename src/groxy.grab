@@ -2071,7 +2071,7 @@ make build_prepublish_review using payload, pb
     give back record {schema_version: "0.2.0", review_id: rev_id, groxy_assist_enabled: no, gate_status: "bypassed", audit_report: nothing, actions: [record {id: "make_live", label: "Make This Live", requires_confirmation: no}]}
   end
   set report to evaluate_audit_report using payload, pb
-  give back record {schema_version: "0.2.0", review_id: rev_id, groxy_assist_enabled: yes, gate_status: "review_required", audit_report: report, actions: [record {id: "make_live", label: "Make This Live", requires_confirmation: yes}, record {id: "boost", label: "Let Groxy Boost This", icon: "rocket"}]}
+  give back record {schema_version: "0.2.0", review_id: rev_id, groxy_assist_enabled: yes, gate_status: "review_required", audit_report: report, actions: [record {id: "make_live", label: "Make This Live", requires_confirmation: yes}, record {id: "boost", label: "Let Grex AI Boost This", icon: "rocket"}]}
 end
 
 make boost_entry_and_layout using payload, pb
@@ -2664,7 +2664,7 @@ end
 make build_gen_faq using ds, pack, links, id_pref, standalone, title_str
   set l0 to links at 0
   set l1 to links at 1
-  set qa_specs to [record {idx: "1", q: "How are exact GrabDecimal pricing and clean DOM structure preserved?", a: "Every currency value is stored as an exact base-10 wire string per ADR-025c so rounding drift never occurs, while layouts emit zero wrapper div elements.", lnk: l0}, record {idx: "2", q: "Can designers undo AI-generated layouts in Grex Theme Builder?", a: "Yes. Human-approved layouts dispatch via POST /api/mcp/layout with actor set to groxy-ai and record an applyAiLayout command for instant one-click Ctrl+Z Undo.", lnk: l1}, record {idx: "3", q: "How are GRAB-DESIGN-SYSTEM.md tokens and WCAG AA contrast enforced?", a: "Groxy AI parses active CSS tokens and registered classes prior to generation, verifies >= 4.5:1 foreground-to-background contrast, and confirms Grade A or A+ scores.", lnk: l0}]
+  set qa_specs to [record {idx: "1", q: "How are exact GrabDecimal pricing and clean DOM structure preserved?", a: "Every currency value is stored as an exact base-10 wire string per ADR-025c so rounding drift never occurs, while layouts emit zero wrapper div elements.", lnk: l0}, record {idx: "2", q: "Can designers undo AI-generated layouts in Grex Theme Builder?", a: "Yes. Human-approved layouts dispatch via POST /api/mcp/layout with actor set to groxy-ai and record an applyAiLayout command for instant one-click Ctrl+Z Undo.", lnk: l1}, record {idx: "3", q: "How are GRAB-DESIGN-SYSTEM.md tokens and WCAG AA contrast enforced?", a: "Grex AI parses active CSS tokens and registered classes prior to generation, verifies >= 4.5:1 foreground-to-background contrast, and confirms Grade A or A+ scores.", lnk: l0}]
   set acc_items to []
   for each qa in qa_specs
     set q_h3 to make_gen_node using (id_pref joined with "-faq" joined with qa.idx joined with "-h3"), "Heading", "h3", (record {level: 3, text: qa.q}), "", "", ds.st_surface, []
@@ -4283,24 +4283,24 @@ make build_nightly_watch_digest_grab using snap, links_res, media_res
 
   set opps to []
   if orp_c is greater than 0
-    set opps to collections.append using opps, record {id: "boost-orphan-links", category: "internal_linking", priority: "high", title: ("Connect " joined with (text.from using orp_c) joined with " orphan page(s) with internal links"), plain_english: ((text.from using orp_c) joined with " published route(s) have 0 incoming links. Adding contextual descriptive links transfers authority safely."), cta_label: "🚀 Let Groxy Boost This", action_endpoint: "/api/groxy/links/analyze", non_intrusive: yes}
+    set opps to collections.append using opps, record {id: "boost-orphan-links", category: "internal_linking", priority: "high", title: ("Connect " joined with (text.from using orp_c) joined with " orphan page(s) with internal links"), plain_english: ((text.from using orp_c) joined with " published route(s) have 0 incoming links. Adding contextual descriptive links transfers authority safely."), cta_label: "🚀 Let Grex AI Boost This", action_endpoint: "/api/groxy/links/analyze", non_intrusive: yes}
   end
   if med_c is greater than 0
-    set opps to collections.append using opps, record {id: "boost-media-alt", category: "accessibility", priority: "high", title: ("Enrich " joined with (text.from using med_c) joined with " image alt attribute(s)"), plain_english: ((text.from using med_c) joined with " non-decorative asset(s) need descriptive alt text."), cta_label: "🚀 Let Groxy Boost This", action_endpoint: "/api/groxy/media/enrich-alt", non_intrusive: yes}
+    set opps to collections.append using opps, record {id: "boost-media-alt", category: "accessibility", priority: "high", title: ("Enrich " joined with (text.from using med_c) joined with " image alt attribute(s)"), plain_english: ((text.from using med_c) joined with " non-decorative asset(s) need descriptive alt text."), cta_label: "🚀 Let Grex AI Boost This", action_endpoint: "/api/groxy/media/enrich-alt", non_intrusive: yes}
   end
   if (loop_c is greater than 0) or (brk_c is greater than 0) or (chn_c is greater than 0)
     set prio_s to "medium"
     if loop_c is greater than 0 or brk_c is greater than 0
       set prio_s to "critical"
     end
-    set opps to collections.append using opps, record {id: "boost-redirects-links", category: "technical_seo", priority: prio_s, title: ("Resolve " joined with (text.from using loop_c) joined with " 301 loop(s), " joined with (text.from using brk_c) joined with " broken link(s), " joined with (text.from using chn_c) joined with " chain(s)"), plain_english: "Repairing broken internal paths and cyclic 301 redirects protects crawl equity.", cta_label: "🚀 Let Groxy Boost This", action_endpoint: "/api/groxy/links/analyze", non_intrusive: yes}
+    set opps to collections.append using opps, record {id: "boost-redirects-links", category: "technical_seo", priority: prio_s, title: ("Resolve " joined with (text.from using loop_c) joined with " 301 loop(s), " joined with (text.from using brk_c) joined with " broken link(s), " joined with (text.from using chn_c) joined with " chain(s)"), plain_english: "Repairing broken internal paths and cyclic 301 redirects protects crawl equity.", cta_label: "🚀 Let Grex AI Boost This", action_endpoint: "/api/groxy/links/analyze", non_intrusive: yes}
   end
   if (miss_meta is greater than 0) or ((collections.length using snap.entries) is greater than 0)
     set prio_m to "low"
     if miss_meta is greater than 0
       set prio_m to "medium"
     end
-    set opps to collections.append using opps, record {id: "boost-schema-meta", category: "structured_data", priority: prio_m, title: ("Generate XSS-safe schema.org JSON-LD across " joined with (text.from using (collections.length using snap.entries)) joined with " indexed entries"), plain_english: "Add deterministic Article, Product (ADR-025c exact price), and FAQPage JSON-LD previews.", cta_label: "🚀 Let Groxy Boost This", action_endpoint: "/api/groxy/schema/generate", non_intrusive: yes}
+    set opps to collections.append using opps, record {id: "boost-schema-meta", category: "structured_data", priority: prio_m, title: ("Generate XSS-safe schema.org JSON-LD across " joined with (text.from using (collections.length using snap.entries)) joined with " indexed entries"), plain_english: "Add deterministic Article, Product (ADR-025c exact price), and FAQPage JSON-LD previews.", cta_label: "🚀 Let Grex AI Boost This", action_endpoint: "/api/groxy/schema/generate", non_intrusive: yes}
   end
 
   set now_r to call dates.now_utc
@@ -4654,7 +4654,7 @@ route "POST" "/api/groxy/boost/approve" using req
           set builder_csrf to map_get_str using st_json, "csrf_token", ""
         end
       end
-      set b_body to json.stringify using (record {slot: slot_name, actor: "groxy-ai", summary: ("Groxy AI approved boost " joined with boost_id), tree: cand_layout})
+      set b_body to json.stringify using (record {slot: slot_name, actor: "groxy-ai", summary: ("Grex AI approved boost " joined with boost_id), tree: cand_layout})
       set b_hdrs to {"Content-Type": "application/json", "X-CSRF-Token": builder_csrf}
       set b_resp to http.post using (builder_url joined with "/api/mcp/layout"), b_body, record {headers: b_hdrs}
       if b_resp.ok
@@ -4773,7 +4773,7 @@ route "POST" "/api/groxy/generate-layout/apply" using req
     set builder_slot to map_gen_builder_slot using req_slot
     set summary_txt to text.trim using (map_get_str using payload, "summary", "")
     if summary_txt is ""
-      set summary_txt to "Groxy AI generated " joined with (map_get_str using staged, "blueprint", "layout") joined with " (" joined with (map_get_str using staged, "style_pack", "emerald-editorial") joined with ")"
+      set summary_txt to "Grex AI generated " joined with (map_get_str using staged, "blueprint", "layout") joined with " (" joined with (map_get_str using staged, "style_pack", "emerald-editorial") joined with ")"
     end
 
     set builder_url to text.trim using (map_get_str using payload, "builder_url", "")
@@ -7593,7 +7593,7 @@ route "POST" "/api/groxy/db/targets" using req
       end
       set endpoint to map_get_str using target_input, "endpoint", ""
       if not (db_executor_endpoint_valid using endpoint)
-        give back server.json using 403, record {ok: no, code: "DB_TARGET_HOST_FORBIDDEN", error: "Only the configured loopback Groxy Desk and Gashboard endpoints are permitted."}
+        give back server.json using 403, record {ok: no, code: "DB_TARGET_HOST_FORBIDDEN", error: "Only the configured loopback DataGrab and Gashboard endpoints are permitted."}
       end
       set target_record to record {target_id: target_id, kind: kind, endpoint: endpoint, registered: yes, verified: no}
     otherwise

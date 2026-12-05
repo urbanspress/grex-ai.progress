@@ -899,7 +899,7 @@ export function auditResearchRadarUi(palette = "light") {
       {
         type: "Select",
         attrs: { id: "research-consumer-select" },
-        props: { label: "Target Consumer", options: [{ value: "groxy_studio", label: "Groxy AI Studio" }] },
+        props: { label: "Target Consumer", options: [{ value: "groxy_studio", label: "Grex AI Studio" }] },
       },
       {
         type: "Select",
@@ -932,7 +932,7 @@ export function auditResearchRadarUi(palette = "light") {
 
 function appendEl(doc, parent, tag, attrs = {}, text = "") {
   if (String(tag).toLowerCase() === "div") {
-    throw new Error("Wrapper <div> creation is strictly forbidden in Groxy Research & Radar Studio.");
+    throw new Error("Wrapper <div> creation is strictly forbidden in Grex AI Research & Radar Studio.");
   }
   const el = doc.createElement(tag);
   for (const [k, v] of Object.entries(attrs)) {
@@ -1026,9 +1026,9 @@ export function mountResearchRadarStudio({ root, document: doc, fetchFn, csrfTok
     class: "groxy-select",
   });
   for (const [val, label] of [
-    ["groxy_studio", "Groxy AI Studio (Builder / CMS Draft)"],
+    ["groxy_studio", "Grex AI Studio (Builder / CMS Draft)"],
     ["grablab_cms", "GrabLab CMS Embedded Radar (Draft)"],
-    ["groxy_desk", "Groxy Desk Co-Pilot (Signed Receipt)"],
+    ["groxy_desk", "DataGrab Co-Pilot (Signed Receipt)"],
   ]) {
     appendEl(doc, consumerSelect, "option", { value: val }, label);
   }

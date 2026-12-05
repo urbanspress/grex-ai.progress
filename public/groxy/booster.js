@@ -748,7 +748,7 @@ export function buildPrePublishReview(input = {}, options = {}) {
     audit_report: auditReport,
     actions: [
       { id: "make_live", label: "Make This Live", requires_confirmation: true },
-      { id: "boost", label: "Let Groxy Boost This", icon: "rocket" },
+      { id: "boost", label: "Let Grex AI Boost This", icon: "rocket" },
     ],
   };
 }

@@ -8,7 +8,7 @@ export const DB_QUIZ_QUESTIONS = Object.freeze([
   { id: "catalog", title: "What do you sell?", choices: ["physical", "digital", "subscription", "mixed"], help: "Controls catalog extensions. Subscription metadata does not enable billing." },
   { id: "variants", title: "Do products have variants?", choices: ["none", "variants", "variants_inventory"], help: "Inventory is added only when variants and stock tracking are selected." },
   { id: "currencies", title: "Which currency and price scales do you need?", choices: ["single_2", "single_0", "multiple"], help: "Currency and exact decimal scale are stored as text-safe decimal values." },
-  { id: "tax", title: "Do you need to record operator-supplied tax rules?", choices: ["no", "yes", "unknown"], help: "Groxy records supplied rates only; it does not determine tax obligations." },
+  { id: "tax", title: "Do you need to record operator-supplied tax rules?", choices: ["no", "yes", "unknown"], help: "Grex AI records supplied rates only; it does not determine tax obligations." },
   { id: "bundles", title: "Do you offer bundles or discount tiers?", choices: ["no", "fixed", "percentage"], help: "No bundle tables are added unless selected." },
   { id: "facility", title: "Do facility fulfillment flags apply?", choices: ["no", "yes", "unknown"], help: "Unknown requirements remain unresolved; no eligibility rules are inferred." },
   { id: "white_label", title: "Do you need white-label partner references?", choices: ["no", "yes"], help: "Stores partner references only; it does not trigger fulfillment." },
@@ -112,7 +112,7 @@ const append = (doc, parent, tag, attrs = {}, content = "") => { const node = do
 export function mountDbConsultant({ root, document: doc = globalThis.document, csrfToken = "", fetchFn = globalThis.fetch } = {}) {
   if (!root || !doc) throw new TypeError("A root and document are required.");
   const section = append(doc, root, "section", { id: "groxy-db-consultant", class: "groxy-db-consultant grex-c-card", "aria-labelledby": "groxy-db-heading" });
-  append(doc, section, "h2", { id: "groxy-db-heading" }, "Store Schema Architect & Talk to Groxy");
+  append(doc, section, "h2", { id: "groxy-db-heading" }, "Store Schema Architect & Talk to Grex AI");
   append(doc, section, "p", {}, "Create an offline schema preview or ask for a read-only impact assessment. Database changes always require a separate reviewed approval.");
   const form = append(doc, section, "form", { id: "groxy-db-quiz" }); form.noValidate = true;
   const targetId = "groxy-db-target"; append(doc, form, "label", { for: targetId }, "Configured database target ID");
@@ -147,7 +147,7 @@ export function mountDbConsultant({ root, document: doc = globalThis.document, c
     } catch (e) { err.textContent = e.message; }
   });
   const consultantForm = append(doc, section, "form", { id: "groxy-db-question" });
-  append(doc, consultantForm, "label", { for: "groxy-db-question-text" }, "Ask Groxy about your database (consultant must be enabled)");
+  append(doc, consultantForm, "label", { for: "groxy-db-question-text" }, "Ask Grex AI about your database (consultant must be enabled)");
   const question = append(doc, consultantForm, "textarea", { id: "groxy-db-question-text", maxlength: "4000", required: "required" });
   const ask = append(doc, consultantForm, "button", { type: "submit" }, "Ask read-only consultant");
   const consultOutput = append(doc, section, "output", { "aria-live": "polite" });

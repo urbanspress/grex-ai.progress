@@ -1,4 +1,4 @@
-# Groxy AI
+# Grex AI
 
 **Step 4 of the Post-1.0 GRAB Ecosystem:** Autonomous Design, Content & SEO Intelligence Agent built natively on **GRAB `v1.1.0`**, **Grex JS `v1.0.0`**, **GrabLab CMS `v1.0.1`**, and **Grex Theme Builder `v1.0.0`**.
 
@@ -44,13 +44,13 @@
 # 1. Static check & formatting verification
 grab check --platform-config grab.platform.json src/groxy.grab
 
-# 2. Start Groxy AI Inspector UI & API server
+# 2. Start Grex AI Inspector UI & API server
 grab serve --addr 127.0.0.1:8090 --allow-scripts --platform-config grab.platform.json --allow-cache groxy:read-write --static public --allow-read . --allow-write storage src/groxy.grab
 
 # 3. Run Node unit, DOM & v1.0.0 production audit tests (37/37 tests)
 node --test tests/*.test.js
 
-# 4. Run full 5-layer live cross-layer E2E verification (GRAB + Grex JS + GrabLab CMS + Grex Builder + Groxy AI)
+# 4. Run full 5-layer live cross-layer E2E verification (GRAB + Grex JS + GrabLab CMS + Grex Builder + Grex AI)
 python tests/integration_e2e.py
 
 # 5. Start hardened --read-only Docker container (standalone or 4-layer stack)

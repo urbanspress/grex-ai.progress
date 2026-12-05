@@ -1,5 +1,5 @@
 /**
- * Zero-dependency DOM shim for Groxy AI Node DOM & WCAG AA verification tests.
+ * Zero-dependency DOM shim for Grex AI Node DOM & WCAG AA verification tests.
  * Traps any attempt to assign `.innerHTML` so zero-innerHTML compliance is guaranteed.
  */
 
@@ -135,7 +135,7 @@ export class DomElement {
     if (this.ownerDocument) {
       this.ownerDocument.innerHTMLWriteCount += 1;
     }
-    throw new Error("innerHTML assignment is strictly forbidden by Groxy AI zero-innerHTML policy.");
+    throw new Error("innerHTML assignment is strictly forbidden by Grex AI zero-innerHTML policy.");
   }
 
   setAttribute(name, value) {
@@ -295,7 +295,7 @@ export function createDomDocument({ csrfToken = "test-csrf-token" } = {}) {
   const header = doc.createElement("header");
   const main = doc.createElement("main");
   main.setAttribute("id", "groxy-inspector-root");
-  main.setAttribute("aria-label", "Groxy AI Audit and Playbook Inspector");
+  main.setAttribute("aria-label", "Grex AI Audit and Playbook Inspector");
   const footer = doc.createElement("footer");
 
   doc.body.appendChild(header);

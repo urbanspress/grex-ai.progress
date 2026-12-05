@@ -176,7 +176,7 @@ test("Pre-Publish Review Gate & Side-by-Side Boost Diff Viewer maintain zero <di
   assert.ok(prepublishPanel.querySelector("#groxy-make-live-btn"));
   const boostBtn = prepublishPanel.querySelector("#groxy-boost-btn");
   assert.ok(boostBtn);
-  assert.ok(boostBtn.textContent.includes("Let Groxy Boost This"));
+  assert.ok(boostBtn.textContent.includes("Let Grex AI Boost This"));
 
   // Check zero <div> & WCAG AA while Pre-Publish Review Gate is open
   let domAudit = auditDom(root, doc);

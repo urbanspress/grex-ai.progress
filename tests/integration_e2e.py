@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-Groxy AI v1.8.0 — Cross-Layer Regression, Knowledge Vault, Allowlisted Web Research,
+Grex AI v1.8.0 — Cross-Layer Regression, Knowledge Vault, Allowlisted Web Research,
 Bestseller Radar, Google Search Console (gsc.readonly) & Database Gate Suite.
 
 Runs 3 non-negotiable gates:
@@ -11,7 +11,7 @@ Runs 3 non-negotiable gates:
             - Core GRAB v1.1.0 `grab mcp` stdio JSON-RPC 2.0 server
             - GrabLab CMS v1.0.1 (isolated temp copy)
             - Grex Theme Builder v1.0.0 (isolated temp copy)
-            - Groxy AI v1.8.0 (src/groxy.grab)
+            - Grex AI v1.8.0 (src/groxy.grab)
 """
 
 import http.cookiejar
@@ -81,8 +81,8 @@ def find_grab_binary() -> str:
     if on_path:
         return on_path
     candidates = [
-        Path(r"C:\Development\GRAB\dist\grab-windows-amd64.exe"),
-        Path(r"C:\Development\GRAB\grab.exe"),
+        Path(r"C:\Development\grab.progress\dist\grab-windows-amd64.exe"),
+        Path(r"C:\Development\grab.progress\grab.exe"),
         Path("/usr/local/bin/grab"),
     ]
     for c in candidates:
@@ -543,9 +543,9 @@ class MockResearchAndGscHandler(http.server.BaseHTTPRequestHandler):
 
 
 def gate_3b_live_cross_layer(grab_bin: str):
-    print("[Gate 3B] Starting live GrabLab CMS v1.0.1 + Grex Theme Builder v1.0.0 + Groxy AI v1.8.0...")
-    cms_src = Path(os.environ.get("GRABLAB_CMS_DIR", r"C:\Development\grablab-cms"))
-    builder_src = Path(os.environ.get("GREX_BUILDER_DIR", r"C:\Development\grex-builder"))
+    print("[Gate 3B] Starting live GrabLab CMS v1.0.1 + Grex Theme Builder v1.0.0 + Grex AI v1.8.0...")
+    cms_src = Path(os.environ.get("GRABLAB_CMS_DIR", r"C:\Development\grablab-cms.progress"))
+    builder_src = Path(os.environ.get("GREX_BUILDER_DIR", r"C:\Development\grex-builder.progress"))
     if not (cms_src / "src" / "app.grab").exists():
         raise FileNotFoundError(f"GrabLab CMS repo not found at {cms_src}")
     if not (builder_src / "src" / "studio.grab").exists():
@@ -744,7 +744,7 @@ def gate_3b_live_cross_layer(grab_bin: str):
             stderr=subprocess.STDOUT,
         )
         procs.append(groxy_proc)
-        health_json = wait_for_health(groxy_url, groxy_proc, "Groxy AI v1.7.0", log_path=groxy_log)
+        health_json = wait_for_health(groxy_url, groxy_proc, "Grex AI v1.7.0", log_path=groxy_log)
         assert health_json.get("status") == "ok", (
             f"Unexpected /_health payload from Groxy AI: {health_json}"
         )
@@ -1900,7 +1900,7 @@ def gate_3b_live_cross_layer(grab_bin: str):
         assert st_wrun == 200, f"watch/run failed ({st_wrun}): {wrun_raw}"
         wrun_doc = json.loads(wrun_raw)
         assert wrun_doc["popups"] is False and wrun_doc["silent_edits"] is False and wrun_doc["mutates_live_cms"] is False
-        assert any(o["cta_label"] == "🚀 Let Groxy Boost This" for o in wrun_doc["boost_opportunities"])
+        assert any(o["cta_label"] == "🚀 Let Grex AI Boost This" for o in wrun_doc["boost_opportunities"])
 
         st_wdig, _, wdig_raw = http_request(f"{groxy_url}/api/groxy/watch/digest")
         assert st_wdig == 200 and json.loads(wdig_raw)["digest_name"] == "Morning Boost Report"
@@ -2172,7 +2172,7 @@ def gate_3b_live_cross_layer(grab_bin: str):
             stderr=subprocess.STDOUT,
         )
         procs.append(groxy_worker_proc)
-        wait_for_health(groxy_worker_url, groxy_worker_proc, "Groxy AI v1.7.0 second worker", log_path=groxy_worker_log)
+        wait_for_health(groxy_worker_url, groxy_worker_proc, "Grex AI v1.7.0 second worker", log_path=groxy_worker_log)
         _, _, worker_html = http_request(f"{groxy_worker_url}/groxy")
         worker_csrf_match = re.search(r'<meta\s+name="groxy-csrf"\s+content="([^"]+)"', worker_html)
         assert worker_csrf_match, "Second Groxy worker did not provide a CSRF token"
@@ -2371,7 +2371,7 @@ def gate_3b_live_cross_layer(grab_bin: str):
         log_files.append(groxy_restart_fh)
         groxy_proc = subprocess.Popen(groxy_command, cwd=str(groxy_tmp), env=groxy_environment, stdout=groxy_restart_fh, stderr=subprocess.STDOUT)
         procs.append(groxy_proc)
-        wait_for_health(groxy_url, groxy_proc, "Groxy AI v1.7.0 restart", log_path=groxy_restart_log)
+        wait_for_health(groxy_url, groxy_proc, "Grex AI v1.7.0 restart", log_path=groxy_restart_log)
         st_restart_html, _, restart_html = http_request(f"{groxy_url}/groxy")
         assert st_restart_html == 200
         restart_csrf_match = re.search(r'<meta\s+name="groxy-csrf"\s+content="([^"]+)"', restart_html)
@@ -3603,7 +3603,7 @@ def gate_3b_live_cross_layer(grab_bin: str):
             assert b"e2e-only-secret" not in log_bytes, f"Provider key leaked into service log {Path(log_fh.name).name}"
             assert b"gsc-secret-access-token-e2e" not in log_bytes, f"GSC token leaked into service log {Path(log_fh.name).name}"
             assert b"gsc-secret-refresh-token-e2e" not in log_bytes, f"GSC refresh token leaked into service log {Path(log_fh.name).name}"
-        print("  [PASS] Gate 3B complete (live GrabLab CMS + Grex Theme Builder + Groxy AI v1.8.0 Knowledge Vault, Research, GSC & Bestseller Radar).")
+        print("  [PASS] Gate 3B complete (live GrabLab CMS + Grex Theme Builder + Grex AI v1.8.0 Knowledge Vault, Research, GSC & Bestseller Radar).")
     finally:
         for p in reversed(procs):
             terminate_process(p)

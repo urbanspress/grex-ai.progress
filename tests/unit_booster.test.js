@@ -78,7 +78,7 @@ test("buildPrePublishReview bypasses cleanly when groxy_assist_enabled is false"
   assert.equal(res.actions[0].id, "make_live");
 });
 
-test("buildPrePublishReview runs 22-rule audit and exposes Make This Live + Let Groxy Boost This", () => {
+test("buildPrePublishReview runs 22-rule audit and exposes Make This Live + Let Grex AI Boost This", () => {
   const res = buildPrePublishReview(makeFlawedInput());
   assert.equal(res.groxy_assist_enabled, true);
   assert.equal(res.gate_status, "review_required");

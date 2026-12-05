@@ -1319,7 +1319,7 @@ function buildFaqBlock({ ds, links, pack, idPrefix, standalone = false, topicTit
       id: `${idPrefix}-faq-3`,
       title: `How are live GRAB-DESIGN-SYSTEM.md tokens and WCAG AA contrast pairs enforced?`,
       answer:
-        "Groxy AI parses the active token contract before composition, attaches registered utility classes, verifies >= 4.5:1 text contrast, and confirms a Grade A or A+ four-pillar scorecard.",
+        "Grex AI parses the active token contract before composition, attaches registered utility classes, verifies >= 4.5:1 text contrast, and confirms a Grade A or A+ four-pillar scorecard.",
       link: l0,
     },
   ];

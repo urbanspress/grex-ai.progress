@@ -148,7 +148,7 @@ export const DEFAULT_DESIGN_CRAFT_PLAYBOOK = Object.freeze(
   validateDesignCraftPlaybook({
     schema_version: "1.6.0",
     playbook_version: "1.0.0",
-    name: "Groxy AI Golden-Ratio Design-Craft & Visual Rhythm Playbook",
+    name: "Grex AI Golden-Ratio Design-Craft & Visual Rhythm Playbook",
     updated_at: "2026-11-16",
     token_roles: {
       spacing: {

@@ -1,11 +1,11 @@
 # GROXY-EXPERT.md — Non-Negotiable Engineering Invariants
 
-This checklist defines the **never-break invariants** for **Groxy AI** (`urbanspress/groxy-ai`), Step 4 of the Post-1.0 **GRAB Ecosystem**. Every specification, audit rule, MCP call, generated layout, and release must satisfy all four pillars.
+This checklist defines the **never-break invariants** for **Grex AI** (`urbanspress/groxy-ai`), Step 4 of the Post-1.0 **GRAB Ecosystem**. Every specification, audit rule, MCP call, generated layout, and release must satisfy all four pillars.
 
 ---
 
 ## 1. Human-in-the-Loop Safety (Zero Auto-Publish & Zero Silent Overwrites)
-- **Never Auto-Publish Live Pages:** **Groxy AI** MUST NEVER directly set `status: "published"` on any GrabLab entry or promote unpublished layout trees to live visitor traffic on its own authority.
+- **Never Auto-Publish Live Pages:** **Grex AI** MUST NEVER directly set `status: "published"` on any GrabLab entry or promote unpublished layout trees to live visitor traffic on its own authority.
 - **Draft & Command-Stack Isolation Only:**
   - All new content authoring MUST call GrabLab CMS `create_entry_draft`, which enforces `status: "draft"` (`status_enforced: "draft"` per `GRABLAB-SPEC-100`).
   - All Grex Theme Builder layout mutations MUST call `update_entry_layout` or `POST /api/mcp/layout` with `actor: "groxy-ai"`, executing through `createCommandStack` as a reversible `applyAiLayout` command (`GREX-BUILDER-SPEC-100`) so human designers can inspect and **Undo** (`Ctrl+Z`) in one click.

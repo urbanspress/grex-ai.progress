@@ -34,7 +34,7 @@ export const EXPECTED_RULE_IDS = Object.freeze([
 export const DEFAULT_SEO_PLAYBOOK = Object.freeze({
   schema_version: "0.1.0",
   playbook_version: "1.0.0",
-  name: "Groxy AI Curated SEO, Accessibility & Clean-DOM Playbook",
+  name: "Grex AI Curated SEO, Accessibility & Clean-DOM Playbook",
   updated_at: "2026-11-14",
   pillars: {
     on_page_seo: {
@@ -79,7 +79,7 @@ export const DEFAULT_SEO_PLAYBOOK = Object.freeze({
       grade: "B",
       min: 80,
       max: 89,
-      summary: "Good — solid foundation; quick Groxy improvements will raise search & UX quality",
+      summary: "Good — solid foundation; quick Grex AI improvements will raise search & UX quality",
     },
     {
       grade: "C",

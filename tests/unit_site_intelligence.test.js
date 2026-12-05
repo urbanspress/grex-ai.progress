@@ -204,7 +204,7 @@ test("buildNightlyWatchDigest & buildPortableSiteDna produce non-intrusive diges
   assert.equal(digest.silent_edits, false);
   assert.equal(digest.mutates_live_cms, false);
   assert.ok(digest.site_health_score >= 0 && digest.site_health_score <= 100);
-  assert.ok(digest.boost_opportunities.every((o) => o.cta_label === "🚀 Let Groxy Boost This"));
+  assert.ok(digest.boost_opportunities.every((o) => o.cta_label === "🚀 Let Grex AI Boost This"));
 
   const dna = buildPortableSiteDna({
     site_context: FIXTURE_SITE_CONTEXT,

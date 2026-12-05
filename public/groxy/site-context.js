@@ -1425,7 +1425,7 @@ export function buildNightlyWatchDigest(input = {}) {
       priority: "high",
       title: `Connect ${orphanCount} orphan page${orphanCount === 1 ? "" : "s"} with internal links`,
       plain_english: `${orphanCount} published route(s) have 0 incoming links. Adding contextual descriptive links transfers authority safely.`,
-      cta_label: "🚀 Let Groxy Boost This",
+      cta_label: "🚀 Let Grex AI Boost This",
       action_endpoint: "/api/groxy/links/analyze",
       non_intrusive: true,
     });
@@ -1437,7 +1437,7 @@ export function buildNightlyWatchDigest(input = {}) {
       priority: "high",
       title: `Enrich ${mediaMissingAltCount} image alt attribute${mediaMissingAltCount === 1 ? "" : "s"}`,
       plain_english: `${mediaMissingAltCount} non-decorative asset(s) are missing descriptive alt text or expose raw filenames.`,
-      cta_label: "🚀 Let Groxy Boost This",
+      cta_label: "🚀 Let Grex AI Boost This",
       action_endpoint: "/api/groxy/media/enrich-alt",
       non_intrusive: true,
     });
@@ -1449,7 +1449,7 @@ export function buildNightlyWatchDigest(input = {}) {
       priority: loopCount > 0 || brokenCount > 0 ? "critical" : "medium",
       title: `Resolve ${loopCount} 301 loop(s), ${brokenCount} broken link(s), ${chainCount} chain(s)`,
       plain_english: "Repairing broken internal paths and multi-hop or cyclic 301 redirects protects crawl equity.",
-      cta_label: "🚀 Let Groxy Boost This",
+      cta_label: "🚀 Let Grex AI Boost This",
       action_endpoint: "/api/groxy/links/analyze",
       non_intrusive: true,
     });
@@ -1461,7 +1461,7 @@ export function buildNightlyWatchDigest(input = {}) {
       priority: entriesMissingMeta.length > 0 ? "medium" : "low",
       title: `Generate XSS-safe schema.org JSON-LD across ${snapshot.entries.length} indexed entries`,
       plain_english: "Add deterministic Article, Product (ADR-025c exact price), and FAQPage JSON-LD previews.",
-      cta_label: "🚀 Let Groxy Boost This",
+      cta_label: "🚀 Let Grex AI Boost This",
       action_endpoint: "/api/groxy/schema/generate",
       non_intrusive: true,
     });

@@ -1,6 +1,6 @@
-# AGENTS.md — Groxy AI
+# AGENTS.md — Grex AI
 
-**Groxy AI** (`urbanspress/groxy-ai.progress` / `urbanspress/groxy-ai.stable`, local directory `C:\Development\groxy-ai`) is **Step 4 of the Post-1.0 GRAB Ecosystem**: an autonomous design, content, and SEO intelligence agent built purely on **GRAB `v1.1.0`**, **Grex JS `v1.0.0`**, **GrabLab CMS `v1.0.1`**, and **Grex Theme Builder `v1.0.0`**.
+**Groxy AI** (`urbanspress/groxy-ai.progress` / `urbanspress/groxy-ai.stable`, local directory `C:\Development\groxy-ai.progress`) is **Step 4 of the Post-1.0 GRAB Ecosystem**: an autonomous design, content, and SEO intelligence agent built purely on **GRAB `v1.1.0`**, **Grex JS `v1.0.0`**, **GrabLab CMS `v1.0.1`**, and **Grex Theme Builder `v1.0.0`**.
 
 ---
 
@@ -59,7 +59,7 @@
 ### Mandatory Milestone Snapshot Rule
 - **Ecosystem Snapshot Sync:** At the end of every milestone (before closing the milestone or pushing release promotions), every agent MUST run:
   ```powershell
-  powershell -ExecutionPolicy Bypass -File C:\Development\GRAB\scripts\sync-notebook-sources.ps1
+  powershell -ExecutionPolicy Bypass -File C:\Development\grab.progress\scripts\sync-notebook-sources.ps1
   ```
   so `C:\Development\ECOSYSTEM-SNAPSHOT.md` always reflects the latest Git branches, commits, tags, `AGENTS.md`, `*-EXPERT.md`, `HANDOFF.md`, `docs\ROADMAP.md`, and `specifications\*.md` across all discovered `C:\Development\*` repositories.
 

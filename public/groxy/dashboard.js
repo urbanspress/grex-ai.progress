@@ -155,13 +155,13 @@ export const SAMPLE_AUDIT_PRESETS = Object.freeze({
     entry: {
       id: "205",
       content_type: "product",
-      title: "Groxy Pro Ecosystem License for Pure GRAB Publishing Sites",
+      title: "Grex AI Pro Ecosystem License for Pure GRAB Publishing Sites",
       slug: "groxy-pro-ecosystem-license",
       focus_keyword: "groxy pro license",
       author_name: "Urban Press",
       published_at: "2026-11-14T12:00:00Z",
       excerpt:
-        "Get the Groxy Pro License with exact GrabDecimal pricing, deterministic 22-rule SEO audits, and safe Grex Theme Builder layout proposals.",
+        "Get the Grex AI Pro License with exact GrabDecimal pricing, deterministic 22-rule SEO audits, and safe Grex Theme Builder layout proposals.",
       custom_fields: { price: "1000.00", sku: "GRX-PRO-01", inventory_count: "25" },
     },
     grex_layout: {
@@ -172,7 +172,7 @@ export const SAMPLE_AUDIT_PRESETS = Object.freeze({
       children: [
         {
           element: "Heading",
-          props: { id: "prod-h1", level: 1, text: "Groxy Pro License for Pure GRAB Sites" },
+          props: { id: "prod-h1", level: 1, text: "Grex AI Pro License for Pure GRAB Sites" },
         },
         {
           element: "Text",
@@ -180,7 +180,7 @@ export const SAMPLE_AUDIT_PRESETS = Object.freeze({
           props: {
             id: "prod-desc",
             text:
-              "The Groxy Pro License equips editorial and engineering teams with local-first SEO auditing and design system validation. " +
+              "The Grex AI Pro License equips editorial and engineering teams with local-first SEO auditing and design system validation. " +
               "Every product price remains an exact base-10 GrabDecimal wire string across CMS APIs and visual templates. ".repeat(6),
           },
         },
@@ -332,7 +332,7 @@ export const SAMPLE_SITE_CONTEXT = Object.freeze({
 
 function createEl(doc, tag, attrs = {}, text = "") {
   if (String(tag).toLowerCase() === "div") {
-    throw new Error("Wrapper <div> creation is strictly forbidden in Groxy AI UI.");
+    throw new Error("Wrapper <div> creation is strictly forbidden in Grex AI UI.");
   }
   const el = doc.createElement(tag);
   for (const [k, v] of Object.entries(attrs)) {
@@ -359,7 +359,7 @@ function readMetaCsrf(doc) {
 }
 
 /**
- * Mount the semantic, zero-<div> Groxy AI Inspector, Pre-Publish Review Gate &
+ * Mount the semantic, zero-<div> Grex AI Inspector, Pre-Publish Review Gate &
  * "Let Groxy Boost This" Diff UI into `root`.
  *
  * @param {{
@@ -640,7 +640,7 @@ export function mountGroxyDashboard(options = {}) {
     class: "groxy-card",
     "aria-label": "Deterministic SEO and DOM Auditor",
   });
-  formCard.appendChild(createEl(doc, "h1", {}, "Groxy AI v1.5.0 — Visual Generator Studio, Site Intelligence, Pre-Publish Gate & Audit Inspector"));
+  formCard.appendChild(createEl(doc, "h1", {}, "Grex AI v1.5.0 — Visual Generator Studio, Site Intelligence, Pre-Publish Gate & Audit Inspector"));
   formCard.appendChild(
     createEl(
       doc,
@@ -678,7 +678,7 @@ export function mountGroxyDashboard(options = {}) {
     doc,
     "label",
     { for: "groxy-assist-toggle" },
-    "Enable Groxy Pre-Publish Grade Review Gate (groxy_assist_enabled)"
+    "Enable Grex AI Pre-Publish Grade Review Gate (groxy_assist_enabled)"
   );
   toggleRow.appendChild(assistCheckbox);
   toggleRow.appendChild(assistLabel);
@@ -1012,7 +1012,7 @@ export function mountGroxyDashboard(options = {}) {
   const boostCard = createEl(doc, "section", {
     id: "groxy-boost-diff-panel",
     class: "groxy-card",
-    "aria-label": "Let Groxy Boost This Before and After Diff Viewer",
+    "aria-label": "Let Grex AI Boost This Before and After Diff Viewer",
   });
   root.appendChild(boostCard);
 
@@ -1727,9 +1727,9 @@ export function mountGroxyDashboard(options = {}) {
   const watchCard = createEl(doc, "section", {
     id: "groxy-watch-panel",
     class: "groxy-card",
-    "aria-label": "Groxy Nightly Watch Morning Boost Report",
+    "aria-label": "Grex AI Nightly Watch Morning Boost Report",
   });
-  watchCard.appendChild(createEl(doc, "h2", {}, "Groxy Nightly Watch — Morning Boost Report"));
+  watchCard.appendChild(createEl(doc, "h2", {}, "Grex AI Nightly Watch — Morning Boost Report"));
   const runWatchBtn = createEl(
     doc,
     "button",
@@ -1782,7 +1782,7 @@ export function mountGroxyDashboard(options = {}) {
           doc,
           "p",
           { id: "groxy-gate-bypassed", class: "groxy-muted" },
-          "Groxy Pre-Publish Assist is turned OFF (groxy_assist_enabled: false). Ready to publish directly."
+          "Grex AI Pre-Publish Assist is turned OFF (groxy_assist_enabled: false). Ready to publish directly."
         )
       );
       const liveBtn = createEl(
@@ -1792,7 +1792,7 @@ export function mountGroxyDashboard(options = {}) {
         "Make This Live"
       );
       liveBtn.addEventListener("click", () => {
-        publishNoticeSig.set("Entry cleared for direct publication (Groxy Assist bypassed).");
+        publishNoticeSig.set("Entry cleared for direct publication (Grex AI Assist bypassed).");
       });
       prepublishCard.appendChild(liveBtn);
       return;
@@ -1814,7 +1814,7 @@ export function mountGroxyDashboard(options = {}) {
           doc,
           "p",
           { class: "groxy-alert-danger" },
-          "Safety Warning: Critical wrapper-<div> or security issues detected. Click 🚀 Let Groxy Boost This to repair before making this live."
+          "Safety Warning: Critical wrapper-<div> or security issues detected. Click 🚀 Let Grex AI Boost This to repair before making this live."
         )
       );
     }
@@ -1856,7 +1856,7 @@ export function mountGroxyDashboard(options = {}) {
       doc,
       "button",
       { id: "groxy-boost-btn", type: "button", class: "groxy-btn groxy-btn-boost" },
-      "🚀 Let Groxy Boost This"
+      "🚀 Let Grex AI Boost This"
     );
     boostBtn.addEventListener("click", () => {
       void triggerBoost();
@@ -1870,7 +1870,7 @@ export function mountGroxyDashboard(options = {}) {
   const disposeBoostEffect = effect(() => {
     const b = boostSig.get();
     clearChildren(boostCard);
-    boostCard.appendChild(createEl(doc, "h2", {}, "🚀 Let Groxy Boost This — Side-by-Side Diff & Refreshed Grade"));
+    boostCard.appendChild(createEl(doc, "h2", {}, "🚀 Let Grex AI Boost This — Side-by-Side Diff & Refreshed Grade"));
 
     if (!b) {
       boostCard.appendChild(
@@ -1878,7 +1878,7 @@ export function mountGroxyDashboard(options = {}) {
           doc,
           "p",
           { class: "groxy-muted" },
-          "No active Boost preview. Click \"🚀 Let Groxy Boost This\" from the Pre-Publish Review Gate to inspect side-by-side improvements."
+          "No active Boost preview. Click \"🚀 Let Grex AI Boost This\" from the Pre-Publish Review Gate to inspect side-by-side improvements."
         )
       );
       return;
@@ -2167,7 +2167,7 @@ export function mountGroxyDashboard(options = {}) {
         doc,
         "button",
         { type: "button", class: "groxy-btn groxy-btn-boost" },
-        "🚀 Let Groxy Boost This"
+        "🚀 Let Grex AI Boost This"
       );
       boostBtn.addEventListener("click", () => {
         publishNoticeSig.set(
@@ -2277,7 +2277,7 @@ export function mountGroxyDashboard(options = {}) {
         doc,
         "button",
         { type: "button", class: "groxy-btn groxy-btn-boost" },
-        opp.cta_label || "🚀 Let Groxy Boost This"
+        opp.cta_label || "🚀 Let Grex AI Boost This"
       );
       oppBtn.addEventListener("click", () => {
         if (opp.action_endpoint === "/api/groxy/links/analyze") void analyzeLinks();

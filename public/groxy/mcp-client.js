@@ -473,7 +473,7 @@ export function createGroxyMcpClient(config = {}) {
       const name = String(toolName || "").trim();
       if (name === "publish_entry" || name === "auto_publish") {
         throw new GroxyMcpError(
-          "GROXY-SAFE-001: Groxy AI is strictly forbidden from auto-publishing live CMS entries.",
+          "GROXY-SAFE-001: Grex AI is strictly forbidden from auto-publishing live CMS entries.",
           { code: "GROXY-SAFE-001", status: 403 }
         );
       }
@@ -593,7 +593,7 @@ export function createGroxyMcpClient(config = {}) {
       const payload = {
         slot: resolvedSlot,
         actor: "groxy-ai",
-        summary: summary || "Groxy AI candidate layout",
+        summary: summary || "Grex AI candidate layout",
       };
       if (document) payload.document = document;
       if (layout) payload.layout = layout;

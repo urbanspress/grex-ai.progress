@@ -83,7 +83,7 @@ test("v1.8.0 runtime version metadata is synchronized across src/, views/, publi
   const viewHtml = fs.readFileSync(path.join(REPO_ROOT, "views", "dashboard.grab.html"), "utf8");
   assert.ok(viewHtml.includes('<meta name="groxy-version" content="1.8.0">'));
   assert.ok(viewHtml.includes('<span class="groxy-badge">v1.8.0</span>'));
-  assert.ok(viewHtml.includes("Groxy AI v1.8.0"));
+  assert.ok(viewHtml.includes("Grex AI v1.8.0"));
   assert.equal(/<div\b/i.test(viewHtml), false, "dashboard.grab.html must contain zero <div> tags");
 });
 

@@ -1,4 +1,4 @@
-# Groxy AI Roadmap
+# Grex AI Roadmap
 
 **Repositories:** `urbanspress/groxy-ai.progress` (active development) / `urbanspress/groxy-ai.stable` (verified releases)  
 **Foundational Baselines:** **GRAB `v1.1.0`**, **Grex JS `v1.0.0`**, **GrabLab CMS `v1.0.1`**, and **Grex Theme Builder `v1.0.0`**
@@ -124,7 +124,7 @@ Scope:
 **Status:** Complete — Backwards-Compatible Minor Feature ([SPEC-150](../specifications/GROXY-AI-SPEC-150.md)).
 
 Scope:
-- **Store Architecture Quiz (`POST /api/groxy/db/architect-quiz`):** Generates lean, zero-bloat `.grab` database migrations (`ADR-024f` + `ADR-025c`) tailored to the operator's exact business model. Approved changes go through a verified Groxy Desk/Gashboard loopback executor or an explicitly invoked GRAB CLI maintenance script; HTTP handlers never execute DDL.
+- **Store Architecture Quiz (`POST /api/groxy/db/architect-quiz`):** Generates lean, zero-bloat `.grab` database migrations (`ADR-024f` + `ADR-025c`) tailored to the operator's exact business model. Approved changes go through a verified DataGrab/Gashboard loopback executor or an explicitly invoked GRAB CLI maintenance script; HTTP handlers never execute DDL.
 - **Opt-In Database & Store Consultant (`groxy_db_consultant_enabled`):** Reads live `.grab` schema, row counts, active `ForEach` Query Loops, `slug_history` redirects, and order records (`SCHEMA-CONTEXT.md` + `SITE-CONTEXT.md`) to deliver plain-English **Impact & Risk Assessments** (*Safe / Caution / High-Risk Data Loss*) prior to any table, column, or data change, requiring an automatic Pre-Mutation SHA-256 Snapshot (`snap_db_*`) before applying explicitly approved adjustments.
 - **Review contract:** SPEC-150 defines `/api/groxy/db/consult` and `/api/groxy/db/apply`, read-only opt-in inspection, recursive canonical `payload_sha256`, `dtok_<hex>` bound to plan/migration/payload/target, CSRF, atomic `201`/`409` consumption, exact decimal columns, offline deterministic rules and optional Ollama/BYOK. A `maintenance_ready` receipt means the signed migration awaits explicit CLI execution; only a verified executor receipt/readback may claim `applied`. Section 9 requires full static, DOM/WCAG, injection, snapshot/recovery and live Gate 3B verification before completion.
 
